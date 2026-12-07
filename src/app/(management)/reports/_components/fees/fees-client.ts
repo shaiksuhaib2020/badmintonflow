@@ -1,4 +1,4 @@
-import type { FeesMode, FeesPeriod, FeesSelection, FeesWindow } from '@/lib/reports/fees'
+import type { FeesLiveFilters, FeesLiveSelection, FeesMode, FeesPeriod, FeesSelection, FeesWindow } from '@/lib/reports/fees'
 
 export class FeesReadError extends Error {
   constructor(message: string, readonly status: number) {
@@ -22,7 +22,10 @@ export async function fetchFeesWindow(mode: FeesMode, date: string | null, signa
   return window
 }
 
-export function fetchFeesExport(period: FeesPeriod, batchId: string, signal: AbortSignal) {
-  const params = new URLSearchParams({ view: 'period', mode: period.mode, date: period.anchor, batch: batchId })
-  return readFees<{ period: FeesPeriod; selection: FeesSelection; refreshedAt: string }>(params, signal)
+export function fetchFeesExport(period: FeesPeriod, batchId: string, filters: FeesLiveFilters, signal: AbortSignal) {
+  const params = new URLSearchParams({
+    view: 'period', mode: period.mode, date: period.anchor, batch: batchId,
+    dues: filters.duesPeriod, pending: filters.renewalPeriod, renewalBatch: filters.renewalBatchId,
+  })
+  return readFees<{ period: FeesPeriod; selection: FeesSelection; live: FeesLiveSelection; refreshedAt: string }>(params, signal)
 }

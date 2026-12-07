@@ -12,7 +12,7 @@ const eslintConfig = defineConfig([
       "src/lib/dashboard/**/*.ts",
       "src/lib/reports/**/*.ts",
       "src/app/(management)/dashboard/**/*.{ts,tsx}",
-      "src/app/(management)/reports/_components/{fees,accounts}/**/*.{ts,tsx}",
+      "src/app/(management)/reports/_components/{fees,accounts,attendance,students}/**/*.{ts,tsx}",
       "src/lib/{types,constants}/**/*.ts",
       "src/lib/court-utils.ts",
       "src/app/(management)/{students,batches,enquiries,inventory,accounts}/**/*.{ts,tsx}",

@@ -16,7 +16,7 @@ function makeLoader(overrides = {}) {
     const compiled = { exports: {} }
     const require = id => {
       if (Object.hasOwn(overrides, id)) return overrides[id]
-      if (id === 'server-only') return {}
+      if (id === 'server-only' || id.endsWith('.module.css')) return {}
       if (id.startsWith('@/') || id.startsWith('.')) {
         const base = id.startsWith('@/') ? path.resolve('src', id.slice(2)) : path.resolve(path.dirname(filename), id)
         const target = [base + '.ts', base + '.tsx'].find(candidate => fs.existsSync(candidate))

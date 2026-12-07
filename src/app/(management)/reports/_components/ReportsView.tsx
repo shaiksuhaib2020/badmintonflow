@@ -1,8 +1,8 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Calendar, CheckCircle2, Download, Loader2, PieChart, Users, Wallet } from 'lucide-react'
-import { ALL_BATCHES, rollUpFeesPeriod, selectFeesReport } from '@/lib/reports/fees'
-import type { FeesPeriod, FeesWindowResult } from '@/lib/reports/fees'
+import { ALL_BATCHES, DEFAULT_FEES_LIVE_FILTERS, rollUpFeesPeriod, selectFeesLive, selectFeesReport } from '@/lib/reports/fees'
+import type { FeesLiveFilters, FeesPeriod, FeesWindowResult } from '@/lib/reports/fees'
 import FeesSegment from './fees/FeesSegment'
 import { useFeesWindow } from './fees/useFeesWindow'
 import { buildFeesExport } from './fees/fees-export'
@@ -12,9 +12,17 @@ import AccountsSegment from './accounts/AccountsSegment'
 import { useAccountsWindow } from './accounts/useAccountsWindow'
 import { fetchAccountsExport } from './accounts/accounts-client'
 import { buildAccountsExport } from './accounts/accounts-export'
-import StudentsSegment from './StudentsSegment'
-import AttendanceSegment from './AttendanceSegment'
-import { downloadCsv, printPdf, ReportExportProvider, useCurrentExporter } from '../export'
+import { ALL_ATTENDANCE_BATCHES, selectAttendanceReports } from '@/lib/reports/attendance'
+import type { AttendanceBatchFilters, AttendanceWindow } from '@/lib/reports/attendance'
+import AttendanceSegment from './attendance/AttendanceSegment'
+import { fetchAttendanceExport, fetchAttendanceWindow } from './attendance/attendance-client'
+import { buildAttendanceExport } from './attendance/attendance-export'
+import { useReportWindow } from './useReportWindow'
+import type { InitialReportWindow } from './useReportWindow'
+import StudentsSegment from './students/StudentsSegment'
+import { useStudentsReport } from './students/useStudentsReport'
+import { buildStudentsExport } from './students/students-export'
+import { downloadCsv, printPdf } from '../export'
 import type { ReportExportPayload } from '../export'
 import styles from './reports.module.css'
 
@@ -101,51 +109,78 @@ function ExportButton({ activeTab, getPayload, loadPayload }: {
   )
 }
 
-function SegmentExport({ activeTab }: { activeTab: 'students' | 'attendance' }) {
-  const { getExporter } = useCurrentExporter()
-  return <ExportButton activeTab={activeTab} getPayload={() => getExporter()?.()} />
-}
-
-export default function ReportsView({ period, data, accountsAllowed }: { period: FeesPeriod; data: Promise<FeesWindowResult>; accountsAllowed: boolean }) {
-  const [activeTab, setActiveTab] = useState<ReportTab>('fees')
+export default function ReportsView({ period, data, accountsAllowed, attendanceAllowed, studentsAllowed, initialAttendance }: {
+  period: FeesPeriod; data: Promise<FeesWindowResult>; accountsAllowed: boolean; attendanceAllowed: boolean
+  studentsAllowed: boolean
+  initialAttendance?: InitialReportWindow<AttendanceWindow>
+}) {
+  const [activeTab, setActiveTab] = useState<ReportTab>(initialAttendance && attendanceAllowed ? 'attendance' : 'fees')
   const [batchId, setBatchId] = useState(ALL_BATCHES)
+  const [liveFilters, setLiveFilters] = useState(DEFAULT_FEES_LIVE_FILTERS)
+  const [attendanceBatches, setAttendanceBatches] = useState<AttendanceBatchFilters>({
+    batchChart: ALL_ATTENDANCE_BATCHES, trendChart: ALL_ATTENDANCE_BATCHES, matrix: ALL_ATTENDANCE_BATCHES,
+  })
+  const [attendanceSearch, setAttendanceSearch] = useState('')
   const fees = useFeesWindow(period, data, activeTab === 'fees')
   const accounts = useAccountsWindow(activeTab === 'accounts' && accountsAllowed)
+  const attendance = useReportWindow(activeTab === 'attendance' && attendanceAllowed, fetchAttendanceWindow, 'attendance', initialAttendance)
+  const students = useStudentsReport(activeTab === 'students' && studentsAllowed)
   const report = useMemo(() => fees.data ? rollUpFeesPeriod(fees.data, fees.period) : null, [fees.data, fees.period])
   const selection = useMemo(() => report ? selectFeesReport(report, batchId) : null, [report, batchId])
+  const liveSelection = useMemo(
+    () => fees.data ? selectFeesLive(fees.data.live, liveFilters, fees.data.today) : null,
+    [fees.data, liveFilters],
+  )
   const accountsReport = useMemo(() => accounts.data ? rollUpAccountsPeriod(accounts.data.days, accounts.period) : null,
     [accounts.data, accounts.period])
+  const attendanceReports = useMemo(() => attendance.data
+    ? selectAttendanceReports(attendance.data, attendance.period, attendanceBatches) : null,
+    [attendance.data, attendance.period, attendanceBatches])
   const loadFeesExport = selection && !fees.loading?.blocking ? async (signal: AbortSignal) => {
-    const fresh = await fetchFeesExport(fees.period, selection.batchId, signal)
-    return buildFeesExport(fresh.period, fresh.selection, fresh.refreshedAt)
+    const fresh = await fetchFeesExport(fees.period, selection.batchId, liveFilters, signal)
+    return buildFeesExport(fresh.period, fresh.selection, fresh.live, fresh.refreshedAt)
   } : undefined
   const loadAccountsExport = accountsReport && !accounts.loading?.blocking ? async (signal: AbortSignal) => {
     const fresh = await fetchAccountsExport(accounts.period, signal)
     return buildAccountsExport(fresh.period, fresh.report, fresh.refreshedAt)
   } : undefined
+  const loadAttendanceExport = attendanceReports && !attendance.loading?.blocking ? async (signal: AbortSignal) => {
+    const fresh = await fetchAttendanceExport(attendance.period, signal)
+    return buildAttendanceExport(fresh.period, fresh.window, attendanceBatches)
+  } : undefined
+  const studentEvents = students.events.result
+  const studentDropouts = students.dropouts.result
+  const studentSnapshot = students.snapshot.result
+  const getStudentsExport = studentEvents && studentDropouts && studentSnapshot ? () => buildStudentsExport(
+    studentEvents.data, studentDropouts.data, studentSnapshot.data,
+    [studentEvents.refreshedAt, studentDropouts.refreshedAt, studentSnapshot.refreshedAt].sort()[0],
+  ) : undefined
+  const allowed = { fees: true, accounts: accountsAllowed, students: studentsAllowed, attendance: attendanceAllowed }
+  const loaders = { fees: loadFeesExport, accounts: loadAccountsExport, attendance: loadAttendanceExport, students: undefined }
   const selectTab = (tab: ReportTab) => {
-    if (tab === activeTab || (tab === 'accounts' && !accountsAllowed)) return
+    if (tab === activeTab || !allowed[tab]) return
     if (tab === 'fees') fees.refresh(true)
     if (tab === 'accounts') accounts.open()
+    if (tab === 'attendance') attendance.open()
+    if (tab === 'students') students.refresh()
     setActiveTab(tab)
   }
 
   return (
-    <ReportExportProvider>
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-so-text tracking-tight">Reports & Analysis</h1>
             <p className="text-sm text-so-muted mt-1">Track key metrics across financials, enrollments, and attendance.</p>
           </div>
-          {activeTab === 'fees' || activeTab === 'accounts' ? <ExportButton key={activeTab} activeTab={activeTab}
-              loadPayload={activeTab === 'fees' ? loadFeesExport : accountsAllowed ? loadAccountsExport : undefined} />
-            : <SegmentExport key={activeTab} activeTab={activeTab} />}
+          <ExportButton key={activeTab} activeTab={activeTab}
+            getPayload={activeTab === 'students' && studentsAllowed ? getStudentsExport : undefined}
+            loadPayload={allowed[activeTab] ? loaders[activeTab] : undefined} />
         </div>
 
         {/* Segment Tabs */}
         <div className="inline-flex bg-so-surface p-1 rounded-lg border border-so-border overflow-x-auto w-full md:w-auto">
-        {reportTabs.filter(tab => tab.key !== 'accounts' || accountsAllowed).map(({ key, label, icon: Icon }) => (
+        {reportTabs.filter(tab => allowed[tab.key]).map(({ key, label, icon: Icon }) => (
           <button type="button" aria-pressed={activeTab === key}
             key={key}
             onClick={() => selectTab(key)}
@@ -162,16 +197,22 @@ export default function ReportsView({ period, data, accountsAllowed }: { period:
         <div key={activeTab} className={styles.segment}>
           {activeTab === 'fees' && <FeesSegment period={fees.period} batchId={batchId} onBatchChange={setBatchId}
             onNavigate={fees.navigate} onRetry={fees.retry} report={report} selection={selection}
+            liveSelection={liveSelection}
+            onLiveFilterChange={(filter: Partial<FeesLiveFilters>) => setLiveFilters(current => ({ ...current, ...filter }))}
             pending={!!fees.loading?.blocking} error={fees.error?.message} refreshedAt={fees.data?.refreshedAt}
             loadingLabel={fees.loading?.blocking ? `Loading ${fees.loading.period.label}…` : fees.loading ? 'Refreshing data…' : undefined} />}
           {activeTab === 'accounts' && accountsAllowed && <AccountsSegment period={accounts.period} report={accountsReport}
             onNavigate={accounts.navigate} onRetry={accounts.retry} pending={!!accounts.loading?.blocking}
             error={accounts.error?.message} refreshedAt={accounts.data?.refreshedAt}
             loadingLabel={accounts.loading?.blocking ? `Loading ${accounts.loading.period.label}…` : accounts.loading ? 'Refreshing data…' : undefined} />}
-          {activeTab === 'students' && <StudentsSegment />}
-          {activeTab === 'attendance' && <AttendanceSegment />}
+          {activeTab === 'students' && studentsAllowed && <StudentsSegment report={students} />}
+          {activeTab === 'attendance' && attendanceAllowed && <AttendanceSegment period={attendance.period} reports={attendanceReports}
+            batches={attendance.data?.batches ?? []} batchFilters={attendanceBatches}
+            onBatchChange={(card, id) => setAttendanceBatches(current => ({ ...current, [card]: id }))}
+            search={attendanceSearch} onSearch={setAttendanceSearch} onNavigate={attendance.navigate} onRetry={attendance.retry}
+            pending={!!attendance.loading?.blocking} error={attendance.error?.message} refreshedAt={attendance.data?.refreshedAt}
+            loadingLabel={attendance.loading?.blocking ? `Loading ${attendance.loading.period.label}…` : attendance.loading ? 'Refreshing data…' : undefined} />}
         </div>
       </div>
-    </ReportExportProvider>
   )
 }

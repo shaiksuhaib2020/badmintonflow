@@ -1,0 +1,63 @@
+.matrix {
+  container-type: inline-size;
+}
+
+.table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th, .table td {
+  border-bottom: 1px solid var(--color-so-border-subtle);
+  padding: 0.625rem 0.5rem;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-so-surface);
+  white-space: nowrap;
+}
+
+.table tbody .pinned {
+  background: var(--color-so-card);
+}
+
+.table tbody tr:hover > * {
+  background: var(--color-so-surface);
+}
+
+.number, .counts, .rate, .day {
+  text-align: center;
+}
+
+.number { min-width: 2.5rem; width: 2.5rem; }
+.student { min-width: 8.5rem; width: 8.5rem; text-align: left; overflow-wrap: anywhere; }
+.batch { min-width: 7rem; width: 7rem; text-align: left; overflow-wrap: anywhere; }
+.counts { min-width: 7rem; width: 7rem; }
+.rate { min-width: 4rem; width: 4rem; }
+.day { min-width: 3.75rem; width: 3.75rem; }
+
+.table .student, .table .rate {
+  position: sticky;
+  z-index: 1;
+}
+.table .student { left: 0; }
+.table .rate { right: 0; border-left: 1px solid var(--color-so-border); }
+
+.table thead .pinned {
+  z-index: 3;
+}
+
+@container (min-width: 42rem) {
+  .table .pinned { position: sticky; }
+  .table tbody .pinned { z-index: 1; }
+  .table .number { left: 0; }
+  .table .student { left: 2.5rem; }
+  .table .batch { left: 11rem; }
+  .table .counts { left: 18rem; border-right: 1px solid var(--color-so-border); }
+}
