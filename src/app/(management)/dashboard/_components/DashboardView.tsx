@@ -1,33 +1,42 @@
-import type { DashboardMetrics } from '@/lib/dashboard/metrics'
-import type { DashboardPeriod } from '@/lib/types/dashboard'
-import PeriodNavigation from './PeriodNavigation'
+import type { DashboardData } from '@/lib/queries/dashboard'
+import type { DashboardOverviewPeriod } from '@/lib/dashboard/period'
+import type { Period } from '@/lib/period'
+import DashboardSections from './DashboardSections'
 import DashboardStats from './DashboardStats'
-import ActivityCard from './ActivityCard'
-import PaidStudentsCard from './PaidStudentsCard'
+import DailyReport from './DailyReport'
+import RecentCollections from './RecentCollections'
+import PeriodSales from './PeriodSales'
+import PeriodExpenses from './PeriodExpenses'
+import AttendanceInsights from './AttendanceInsights'
 import FeeAlertsCard from './FeeAlertsCard'
-import AttendanceAlertsCard from './AttendanceAlertsCard'
 import LowStockCard from './LowStockCard'
-import DemoMonthlySummaryCard from './DemoMonthlySummaryCard'
-export default function DashboardView({ metrics, period, today }: { metrics: DashboardMetrics; period: DashboardPeriod; today: string }) {
-  return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-so-text">Dashboard
-          </h1>
-          <p className="text-sm text-so-muted">Coaching academy | current statuses and selected-period activity
-          </p>
+
+export default function DashboardView({ data, day, period, today }: {
+  data: DashboardData; day: Period<'day'>; period: DashboardOverviewPeriod; today: string
+}) {
+  const { daily, dailyBatches, overview, live, permissions } = data
+  const { feesVisible, accountsVisible, attendanceVisible } = permissions
+  return <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <header>
+      <h1 className="text-2xl font-bold text-so-text">Dashboard</h1>
+    </header>
+    <DashboardSections day={day} period={period} today={today}
+      daily={<DailyReport daily={daily} dailyBatches={dailyBatches} permissions={permissions} day={day} />}
+      overview={<>
+        <DashboardStats overview={overview} permissions={permissions} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {feesVisible && <RecentCollections fees={overview.fees} period={period} />}
+          {accountsVisible && <PeriodSales sales={overview.sales} period={period} />}
+          {accountsVisible && <PeriodExpenses expenses={overview.expenses} period={period} />}
+          {attendanceVisible && <AttendanceInsights attendance={overview.attendance} period={period} />}
         </div>
-        <PeriodNavigation period={period} />
-      </header>
-      <DashboardStats metrics={metrics} />
-      <ActivityCard metrics={metrics} period={period} today={today} />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <PaidStudentsCard metrics={metrics} />{!period.past &&
-          <FeeAlertsCard metrics={metrics} />}
-        <AttendanceAlertsCard metrics={metrics} period={period} />
-        <LowStockCard metrics={metrics} />
-        <DemoMonthlySummaryCard today={today} />
+      </>} />
+    {(feesVisible || accountsVisible) && <section aria-labelledby="dashboard-live-title" className="space-y-4">
+      <h2 id="dashboard-live-title" className="text-sm font-semibold text-so-text">Needs Attention · As of Today</h2>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {feesVisible && <FeeAlertsCard followUps={live.followUps} totalOutstanding={live.totalOutstanding} outstandingStudents={live.outstandingStudents} />}
+        {accountsVisible && <LowStockCard lowStock={live.lowStock} />}
       </div>
-    </div>)
+    </section>}
+  </div>
 }
