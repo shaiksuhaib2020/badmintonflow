@@ -1,0 +1,15 @@
+.actions {
+  position-area: bottom span-left;
+  justify-self: end;
+  align-self: start;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  position-visibility: anchors-visible;
+}
+
+.schedule {
+  position-area: bottom span-right;
+  justify-self: start;
+  align-self: start;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-visibility: anchors-visible;
+}

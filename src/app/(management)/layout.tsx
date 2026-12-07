@@ -1,5 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
-import { redirect } from 'next/navigation'
+import { getServerSession } from '@/lib/supabase/auth-context'
 import Sidebar from '@/app/(management)/_components/Sidebar'
 import TopBar from '@/app/(management)/_components/TopBar'
 
@@ -8,10 +7,7 @@ export default async function ManagementLayout({
 }: {
   children: React.ReactNode
 }) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) redirect('/login')
+  const { user } = await getServerSession()
 
   return (
     <div className="flex h-screen overflow-hidden bg-so-bg">

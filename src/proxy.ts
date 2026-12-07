@@ -6,7 +6,7 @@ export default async function proxy(request: NextRequest) {
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
       cookies: {
         getAll() {
@@ -51,8 +51,13 @@ export default async function proxy(request: NextRequest) {
 
   // All other routes require auth
   if (!user) {
-    if (pathname === '/api/reports/fees' || pathname === '/api/reports/accounts') {
-      const report = pathname === '/api/reports/fees' ? 'fees' : 'accounts'
+    if (pathname === '/api/transactions/coaching') {
+      return NextResponse.json({ error: 'Your session has ended. Sign in to see coaching fee receipts.' }, {
+        status: 401, headers: { 'Cache-Control': 'private, no-store' },
+      })
+    }
+    if (['/api/reports/fees', '/api/reports/accounts', '/api/reports/attendance', '/api/reports/students'].includes(pathname)) {
+      const report = pathname.split('/').at(-1)
       return NextResponse.json({ error: `Your session has ended. Sign in to see the ${report} report.` }, {
         status: 401, headers: { 'Cache-Control': 'private, no-store' },
       })

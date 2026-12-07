@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Enquiry, EnquiryStatus } from '@/lib/types/enquiries'
 import { getTodayIST, formatDate } from '@/lib/utils'
@@ -10,9 +10,16 @@ import EditEnquiryModal from '@/app/(management)/enquiries/_components/EditEnqui
 import EnquiryDetailsModal from '@/app/(management)/enquiries/_components/EnquiryDetailsModal'
 import AddStudentModal from '@/components/students/AddStudentModal'
 import { advanceEnquiryStatus, deleteEnquiry } from '@/app/(management)/enquiries/actions'
+import styles from './enquiry-popovers.module.css'
 
 interface EnquiryListProps {
   enquiries: Enquiry[]
+}
+
+const trialStatuses = {
+  'not-scheduled': { label: 'Not Scheduled', action: 'Schedule a trial', color: 'bg-so-yellow-subtle text-so-yellow border-so-yellow/25' },
+  scheduled: { label: 'Scheduled', action: 'Mark trial as completed', color: 'bg-so-accent/10 text-so-accent border-so-accent/25' },
+  completed: { label: 'Completed', action: 'Reset trial to Not Scheduled', color: 'bg-so-emerald-subtle text-so-emerald border-so-emerald/25' },
 }
 
 export default function EnquiryList({ enquiries }: EnquiryListProps) {
@@ -26,15 +33,11 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
   const [editingEnquiry, setEditingEnquiry] = useState<Enquiry | null>(null)
   const [detailsEnquiry, setDetailsEnquiry] = useState<Enquiry | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-
-  // For the inline date popover
-  const [schedulingId, setSchedulingId] = useState<string | null>(null)
-  const [pendingTrialDate, setPendingTrialDate] = useState('')
 
   // Submitting states for server actions
   const [isDeleting, setIsDeleting] = useState(false)
   const [isAdvancing, setIsAdvancing] = useState(false)
+  const [actionError, setActionError] = useState('')
 
   // For Enroll action — opens AddStudentModal with prefill
   const [enrollingEnquiry, setEnrollingEnquiry] = useState<Enquiry | null>(null)
@@ -53,20 +56,9 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
       return 0
     })
 
-  // Close menus on escape
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenMenuId(null)
-        setSchedulingId(null)
-      }
-    }
-    window.addEventListener('keydown', handleEsc)
-    return () => window.removeEventListener('keydown', handleEsc)
-  }, [])
-
   const handleDelete = async () => {
     if (!deletingId) return
+    setActionError('')
     setIsDeleting(true)
     try {
       await deleteEnquiry(deletingId)
@@ -74,34 +66,25 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
       router.refresh()
     } catch (err) {
       console.error('Failed to delete enquiry', err)
+      setActionError('Could not delete the enquiry. Please try again.')
     } finally {
       setIsDeleting(false)
     }
   }
 
-  const handleConfirmSchedule = async (enquiryId: string) => {
-    if (!pendingTrialDate) return
+  const handleAdvance = async (enquiry: Enquiry, form?: HTMLFormElement) => {
+    if (isAdvancing) return
+    const date = form ? String(new FormData(form).get('trialDate') ?? '') : undefined
+    setActionError('')
     setIsAdvancing(true)
     try {
-      await advanceEnquiryStatus(enquiryId, 'scheduled', pendingTrialDate)
-      setSchedulingId(null)
-      setPendingTrialDate('')
+      await advanceEnquiryStatus(enquiry.id, enquiry.status, date)
+      form?.hidePopover()
       router.refresh()
     } catch (err) {
-      console.error('Failed to schedule trial', err)
-    } finally {
-      setIsAdvancing(false)
-    }
-  }
-
-  const handleMarkCompleted = async (enquiryId: string) => {
-    setIsAdvancing(true)
-    try {
-      await advanceEnquiryStatus(enquiryId, 'completed')
-      setSchedulingId(null)
+      console.error('Failed to update trial status', err)
+      setActionError('Could not update the trial status. Please try again.')
       router.refresh()
-    } catch (err) {
-      console.error('Failed to mark completed', err)
     } finally {
       setIsAdvancing(false)
     }
@@ -110,11 +93,6 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300 pb-20">
       
-      {/* Click outside overlay for popovers */}
-      {(schedulingId || openMenuId) && (
-        <div className="fixed inset-0 z-10" onClick={() => { setSchedulingId(null); setOpenMenuId(null); }} />
-      )}
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -130,6 +108,8 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
           <Plus className="w-4 h-4" /> Add Enquiry
         </button>
       </div>
+
+      {actionError && <p role="alert" className="rounded-xl border border-so-red/20 bg-so-red-subtle px-4 py-3 text-sm text-so-red">{actionError}</p>}
 
       {/* Inline Delete Confirmation */}
       {deletingId && (
@@ -187,7 +167,7 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
         <div className="w-full lg:w-48 shrink-0">
           <select
             value={sortBy}
-            onChange={e => setSortBy(e.target.value as any)}
+            onChange={e => setSortBy(e.target.value as typeof sortBy)}
             className="w-full bg-so-surface border border-so-border rounded-lg px-3 py-2 text-sm text-so-text font-medium focus:outline-none focus:border-so-accent"
           >
             <option value="newest">Newest first</option>
@@ -218,7 +198,7 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto overflow-y-visible">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-so-border bg-so-surface/30">
@@ -230,153 +210,82 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-so-border-subtle">
-                {filtered.map(enquiry => (
-                  <tr key={enquiry.id} className="border-b border-so-border-subtle hover:bg-so-surface/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-so-text truncate">{enquiry.name}</div>
-                      <div className="text-[11px] text-so-muted mt-0.5">Added {formatDate(enquiry.createdAt)}</div>
-                    </td>
-                    <td className="px-4 py-3 text-so-muted font-medium">{enquiry.phone}</td>
-                    <td className="px-4 py-3 text-so-muted truncate">{enquiry.guardianName}</td>
-                    
-                    {/* Trial Column */}
-                    <td className="px-4 py-3 relative">
-                      {enquiry.status === 'not-scheduled' && (
-                        <button
-                          onClick={() => { setSchedulingId(enquiry.id); setPendingTrialDate(''); setOpenMenuId(null); }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors relative z-20"
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                          Not Scheduled
+                {filtered.map(enquiry => {
+                  const trial = trialStatuses[enquiry.status]
+                  const scheduleId = `schedule-trial-${enquiry.id}`
+                  const actionId = `enquiry-actions-${enquiry.id}`
+                  return (
+                    <tr key={enquiry.id} className="border-b border-so-border-subtle hover:bg-so-surface/50 transition-colors">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-so-text truncate">{enquiry.name}</div>
+                        <div className="text-[11px] text-so-muted mt-0.5">Added {formatDate(enquiry.createdAt)}</div>
+                      </td>
+                      <td className="px-4 py-3 text-so-muted font-medium">{enquiry.phone}</td>
+                      <td className="px-4 py-3 text-so-muted truncate">{enquiry.guardianName}</td>
+
+                      {/* Trial Column */}
+                      <td className="px-4 py-3">
+                        <button type="button" disabled={isAdvancing} title={trial.action} aria-label={`${trial.label}. ${trial.action}`}
+                          popoverTarget={enquiry.status === 'not-scheduled' ? scheduleId : undefined}
+                          onClick={enquiry.status === 'not-scheduled' ? undefined : () => handleAdvance(enquiry)}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold transition-opacity hover:opacity-75 disabled:opacity-50 ${trial.color}`}>
+                          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                          {trial.label}
                         </button>
-                      )}
-                      
-                      {enquiry.status === 'scheduled' && (
-                        <div>
-                          <button
-                            disabled={isAdvancing}
-                            onClick={() => handleMarkCompleted(enquiry.id)}
-                            title="Click to mark as completed"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors relative z-20 disabled:opacity-50"
-                          >
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                            Scheduled
-                          </button>
-                          {enquiry.trialDate && (
-                            <p className="text-[11px] text-so-muted mt-0.5 pl-0.5 font-medium">
-                              {formatDate(enquiry.trialDate)}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {enquiry.status === 'completed' && (
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 relative z-20">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                            Completed
-                          </span>
-                          {enquiry.trialDate && (
-                            <p className="text-[11px] text-so-muted mt-0.5 pl-0.5 font-medium">
-                              {formatDate(enquiry.trialDate)}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Date Popover */}
-                      {schedulingId === enquiry.id && (
-                        <div className="absolute top-full left-4 mt-1 z-30 bg-so-card border border-so-border rounded-xl shadow-lg p-3 flex items-center gap-2 min-w-[260px] animate-in fade-in slide-in-from-top-1">
-                          <input
-                            type="date"
-                            value={pendingTrialDate}
-                            min={getTodayIST()}
-                            onChange={e => setPendingTrialDate(e.target.value)}
-                            className="flex-1 bg-so-surface border border-so-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-so-accent"
-                            autoFocus
-                          />
-                          <button
-                            disabled={!pendingTrialDate || isAdvancing}
-                            onClick={() => handleConfirmSchedule(enquiry.id)}
-                            className="bg-so-accent text-white text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed shadow-sm inline-flex items-center gap-1"
-                          >
-                            {isAdvancing && <Loader2 className="w-3 h-3 animate-spin" />}
-                            Confirm
-                          </button>
-                          <button
-                            onClick={() => { setSchedulingId(null); setPendingTrialDate('') }}
-                            className="text-so-muted hover:text-so-text text-xs p-1"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Action Column */}
-                    <td className="px-4 py-3 text-right">
-                      {enquiry.status === 'completed' ? (
-                        <div className="flex items-center justify-end gap-2 relative z-20">
-                          <button
-                            onClick={() => setEnrollingEnquiry(enquiry)}
-                            className="bg-so-accent hover:bg-so-accent/90 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors shadow-sm"
-                          >
-                            Enroll
-                          </button>
-                          <div className="relative">
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === enquiry.id ? null : enquiry.id); setSchedulingId(null); }}
-                              className="p-1.5 rounded-lg hover:bg-so-surface text-so-muted transition-colors"
-                            >
-                              <MoreVertical className="w-4 h-4" strokeWidth={1.75} />
-                            </button>
-                            {openMenuId === enquiry.id && (
-                              <div className="absolute right-0 top-full mt-1 z-30 bg-so-card border border-so-border rounded-xl shadow-lg py-1 w-36 animate-in fade-in slide-in-from-top-1">
-                                <button onClick={() => { setDetailsEnquiry(enquiry); setOpenMenuId(null) }}
-                                        className="w-full text-left px-4 py-2 text-sm font-medium text-so-text hover:bg-so-surface">
-                                  Details
-                                </button>
-                                <button onClick={() => { setEditingEnquiry(enquiry); setOpenMenuId(null) }}
-                                        className="w-full text-left px-4 py-2 text-sm font-medium text-so-text hover:bg-so-surface">
-                                  Edit
-                                </button>
-                                <button onClick={() => { setDeletingId(enquiry.id); setOpenMenuId(null) }}
-                                        className="w-full text-left px-4 py-2 text-sm font-medium text-so-red hover:bg-red-50 border-t border-so-border/60">
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="relative inline-block text-left z-20">
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === enquiry.id ? null : enquiry.id); setSchedulingId(null); }}
-                            className="p-1.5 rounded-lg hover:bg-so-surface text-so-muted transition-colors"
-                          >
-                            <MoreVertical className="w-4 h-4" strokeWidth={1.75} />
-                          </button>
-                          {openMenuId === enquiry.id && (
-                            <div className="absolute right-0 top-full mt-1 z-30 bg-so-card border border-so-border rounded-xl shadow-lg py-1 w-36 animate-in fade-in slide-in-from-top-1">
-                              <button onClick={() => { setDetailsEnquiry(enquiry); setOpenMenuId(null) }}
-                                      className="w-full text-left px-4 py-2 text-sm font-medium text-so-text hover:bg-so-surface">
-                                Details
+                        {enquiry.trialDate && (
+                          <p className="mt-0.5 pl-0.5 text-[11px] font-medium text-so-muted">{formatDate(enquiry.trialDate)}</p>
+                        )}
+                        {enquiry.status === 'not-scheduled' && (
+                          <form id={scheduleId} popover="auto" aria-label="Schedule trial"
+                            onSubmit={event => { event.preventDefault(); void handleAdvance(enquiry, event.currentTarget) }}
+                            className={`${styles.schedule} max-w-[calc(100vw_-_1rem)] rounded-xl border border-so-border bg-so-card p-3 text-so-text shadow-lg`}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input type="date" name="trialDate" aria-label="Trial date" required min={getTodayIST()}
+                                className="rounded-lg border border-so-border bg-so-surface px-3 py-2 text-sm focus:border-so-accent focus:outline-none" />
+                              <button type="submit" disabled={isAdvancing}
+                                className="inline-flex items-center gap-1 rounded-lg bg-so-accent px-3 py-2 text-xs font-semibold text-so-accent-text shadow-sm disabled:opacity-50">
+                                {isAdvancing && <Loader2 className="h-3 w-3 animate-spin" />}
+                                Confirm
                               </button>
-                              <button onClick={() => { setEditingEnquiry(enquiry); setOpenMenuId(null) }}
-                                      className="w-full text-left px-4 py-2 text-sm font-medium text-so-text hover:bg-so-surface">
-                                Edit
-                              </button>
-                              <button onClick={() => { setDeletingId(enquiry.id); setOpenMenuId(null) }}
-                                      className="w-full text-left px-4 py-2 text-sm font-medium text-so-red hover:bg-red-50 border-t border-so-border/60">
-                                Delete
+                              <button type="button" aria-label="Close trial scheduler" popoverTarget={scheduleId} popoverTargetAction="hide"
+                                className="p-1 text-so-muted hover:text-so-text">
+                                <X className="h-4 w-4" />
                               </button>
                             </div>
-                          )}
+                          </form>
+                        )}
+                      </td>
+
+                      {/* Action Column */}
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <button type="button" onClick={() => setEnrollingEnquiry(enquiry)}
+                            className="rounded-lg bg-so-accent px-3 py-1.5 text-xs font-semibold text-so-accent-text shadow-sm transition-opacity hover:opacity-90">
+                            Enroll
+                          </button>
+                          <button type="button" popoverTarget={actionId} aria-label={`Actions for ${enquiry.name}`}
+                            className="rounded-lg p-1.5 text-so-muted transition-colors hover:bg-so-surface">
+                            <MoreVertical className="h-4 w-4" strokeWidth={1.75} />
+                          </button>
+                          <div id={actionId} popover="auto" className={`${styles.actions} w-36 rounded-xl border border-so-border bg-so-card py-1 shadow-lg`}>
+                            <button type="button" onClick={() => setDetailsEnquiry(enquiry)} popoverTarget={actionId} popoverTargetAction="hide"
+                              className="w-full px-4 py-2 text-left text-sm font-medium text-so-text hover:bg-so-surface">
+                              Details
+                            </button>
+                            <button type="button" onClick={() => setEditingEnquiry(enquiry)} popoverTarget={actionId} popoverTargetAction="hide"
+                              className="w-full px-4 py-2 text-left text-sm font-medium text-so-text hover:bg-so-surface">
+                              Edit
+                            </button>
+                            <button type="button" onClick={() => setDeletingId(enquiry.id)} popoverTarget={actionId} popoverTargetAction="hide"
+                              className="w-full border-t border-so-border/60 px-4 py-2 text-left text-sm font-medium text-so-red hover:bg-so-red-subtle">
+                              Delete
+                            </button>
+                          </div>
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -409,7 +318,8 @@ export default function EnquiryList({ enquiries }: EnquiryListProps) {
       {enrollingEnquiry && (
         <AddStudentModal
           onClose={() => setEnrollingEnquiry(null)}
-          onSuccess={() => { router.refresh(); setEnrollingEnquiry(null) }}
+          onSuccess={() => setEnrollingEnquiry(null)}
+          enquiryId={enrollingEnquiry.id}
           prefillName={enrollingEnquiry.name}
           prefillPhone={enrollingEnquiry.phone}
           prefillGuardianName={enrollingEnquiry.guardianName}

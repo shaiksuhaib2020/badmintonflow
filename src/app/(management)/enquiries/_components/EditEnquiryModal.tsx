@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Enquiry } from '@/lib/types/enquiries'
 import { X, Loader2 } from 'lucide-react'
 import { getTodayIST } from '@/lib/utils'
-import { updateEnquiry, advanceEnquiryStatus } from '@/app/(management)/enquiries/actions'
+import { updateEnquiry } from '@/app/(management)/enquiries/actions'
 
 type Props = {
   enquiry: Enquiry
@@ -40,21 +40,17 @@ export default function EditEnquiryModal({ enquiry, onClose, onSave }: Props) {
     setError('')
     setIsSubmitting(true)
     try {
+      const date = scheduleTrial ? trialDate : null
+      const trial = enquiry.status !== 'completed' && date !== (enquiry.trialDate ?? null)
+        ? { currentStatus: enquiry.status, date }
+        : undefined
       await updateEnquiry(enquiry.id, {
         name: name.trim(),
         phone: phone.trim(),
         guardianName: guardianName.trim(),
         notes: notes.trim() || undefined,
+        trial,
       })
-
-      // If trial schedule changed in edit modal
-      if (!isCompleted) {
-        if (scheduleTrial && trialDate && trialDate !== enquiry.trialDate) {
-          await advanceEnquiryStatus(enquiry.id, 'scheduled', trialDate)
-        } else if (!scheduleTrial && enquiry.status === 'scheduled') {
-          await advanceEnquiryStatus(enquiry.id, 'not-scheduled', '')
-        }
-      }
 
       onSave()
       onClose()
@@ -147,7 +143,7 @@ export default function EditEnquiryModal({ enquiry, onClose, onSave }: Props) {
                   className="w-full bg-white border border-so-border rounded-lg px-4 py-2 text-sm text-so-text focus:outline-none focus:border-so-accent disabled:bg-so-surface disabled:text-so-muted disabled:cursor-not-allowed"
                 />
                 {isCompleted && (
-                  <p className="text-[11px] text-so-muted mt-1.5 ml-1">Trial completed — status locked</p>
+                  <p className="text-[11px] text-so-muted mt-1.5 ml-1">To reset this trial, click Completed in the enquiry list.</p>
                 )}
               </div>
             )}
