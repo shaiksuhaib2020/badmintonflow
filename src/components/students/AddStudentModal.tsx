@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { Batch } from '@/lib/types/batches'
 import type { Student, EnrollmentDay } from '@/lib/types/students'
 import { getTodayIST } from '@/lib/utils'
-import { createStudent, reEnrollStudent } from '@/app/(management)/students/actions'
+import { createStudent, reEnrollStudent, updateStudent } from '@/app/(management)/students/actions'
 import { getBatchesAction } from '@/app/(management)/batches/actions'
 
 type Props = {
@@ -19,34 +19,46 @@ type Props = {
   prefillName?: string
   prefillPhone?: string
   prefillGuardianName?: string
+  enquiryId?: string
   prefillData?: Student
   isReEnroll?: boolean
+  editStudent?: Student
 }
 
-type Source = Student['enrollmentSource'] | ''
+type Source = NonNullable<Student['enrollmentSource']> | ''
+
+function changed<T>(value: T, original: T): T | undefined {
+  return value === original ? undefined : value
+}
 
 export default function AddStudentModal({
   onClose, onSuccess, batches, defaultBatch, defaultName, defaultPhone,
-  prefillName, prefillPhone, prefillGuardianName, prefillData, isReEnroll = false,
+  prefillName, prefillPhone, prefillGuardianName, enquiryId, prefillData, isReEnroll = false, editStudent: studentToEdit,
 }: Props) {
   const router = useRouter()
+  const [editStudent] = useState(studentToEdit)
+  const student = editStudent ?? prefillData
+  const initialBatch = student?.currentBatchId ?? editStudent?.currentBatch ?? defaultBatch ?? ''
   const [batchList, setBatchList] = useState<Batch[]>(batches ?? [])
-  const [name, setName] = useState(prefillData?.name ?? prefillName ?? defaultName ?? '')
-  const [phone, setPhone] = useState(prefillData?.phone ?? prefillPhone ?? defaultPhone ?? '')
-  const [guardianName, setGuardianName] = useState(prefillData?.guardianName ?? prefillGuardianName ?? '')
-  const [alternatePhone, setAlternatePhone] = useState(prefillData?.alternatePhone ?? '')
-  const [dateOfBirth, setDateOfBirth] = useState(prefillData?.dateOfBirth ?? '')
-  const [joiningDate, setJoiningDate] = useState(prefillData?.startDate ?? getTodayIST())
-  const [batch, setBatch] = useState(prefillData?.currentBatchId ?? defaultBatch ?? '')
-  const [fee, setFee] = useState(prefillData ? String(prefillData.fees) : '')
-  const [source, setSource] = useState<Source>(prefillData?.enrollmentSource ?? '')
-  const [notes, setNotes] = useState(prefillData?.internalNotes ?? '')
+  const [name, setName] = useState(student?.name ?? prefillName ?? defaultName ?? '')
+  const [phone, setPhone] = useState(student?.phone ?? prefillPhone ?? defaultPhone ?? '')
+  const [guardianName, setGuardianName] = useState(student?.guardianName ?? prefillGuardianName ?? '')
+  const [alternatePhone, setAlternatePhone] = useState(student?.alternatePhone ?? '')
+  const [dateOfBirth, setDateOfBirth] = useState(student?.dateOfBirth ?? '')
+  const [joiningDate, setJoiningDate] = useState(student?.startDate ?? getTodayIST())
+  const [batch, setBatch] = useState(initialBatch)
+  const [fee, setFee] = useState(student ? String(student.fees) : '')
+  const [source, setSource] = useState<Source>(student?.enrollmentSource ?? '')
+  const [notes, setNotes] = useState(student?.internalNotes ?? '')
   const [activeTab, setActiveTab] = useState<'personal' | 'coaching'>('personal')
-  const [address, setAddress] = useState(prefillData?.address ?? '')
-  const [email, setEmail] = useState(prefillData?.email ?? '')
-  const [enrollDays, setEnrollDays] = useState<EnrollmentDay[]>(prefillData?.enrollDays ?? [])
+  const [address, setAddress] = useState(student?.address ?? '')
+  const [email, setEmail] = useState(student?.email ?? '')
+  const [enrollDays, setEnrollDays] = useState<EnrollmentDay[]>(student?.enrollDays ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  const originalBatchId = editStudent?.currentBatchId ?? batchList.find(item => item.name === initialBatch)?.id ?? initialBatch
+  const selectedBatchId = editStudent && batch === initialBatch ? originalBatchId : batch
 
   useEffect(() => {
     if (batches) return
@@ -54,7 +66,7 @@ export default function AddStudentModal({
   }, [batches])
 
   useEffect(() => {
-    if (batchList.length === 0) return
+    if (editStudent || batchList.length === 0) return
     const named = batchList.find(item => item.name === batch)
     if (named) {
       setBatch(named.id)
@@ -63,22 +75,25 @@ export default function AddStudentModal({
     if (batch) return
     setBatch(batchList[0].id)
     if (!prefillData && fee === '') setFee(String(batchList[0].fees ?? 0))
-  }, [batch, batchList, fee, prefillData])
+  }, [batch, batchList, editStudent, fee, prefillData])
 
   const save = async () => {
     if (saving) return
     setError('')
-    if (!name.trim() || !/^[0-9]{10}$/.test(phone)) {
+    const invalidName = (!editStudent || name !== editStudent.name) && !name.trim()
+    const invalidPhone = (!editStudent || phone !== editStudent.phone) && !/^[0-9]{10}$/.test(phone)
+    if (invalidName || invalidPhone) {
       setActiveTab('personal')
       setError('Enter a student name and a 10-digit phone number')
       return
     }
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const emailChanged = !editStudent || email.trim() !== (editStudent.email?.trim() ?? '')
+    if (emailChanged && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setActiveTab('personal')
       setError('Enter a valid email address')
       return
     }
-    if (!isReEnroll && !joiningDate) {
+    if (!editStudent && !isReEnroll && !joiningDate) {
       setActiveTab('coaching')
       setError('Joining date is required')
       return
@@ -96,10 +111,27 @@ export default function AddStudentModal({
         guardianName: guardianName.trim(), fees, dateOfBirth: dateOfBirth || undefined,
         enrollmentSource: source || undefined, internalNotes: notes.trim(),
       }
-      if (isReEnroll && prefillData) {
+      if (editStudent) {
+        const originalDays = editStudent.enrollDays ?? []
+        const daysChanged = enrollDays.length !== originalDays.length || enrollDays.some(day => !originalDays.includes(day))
+        await updateStudent(editStudent.id, {
+          name: changed(details.name, editStudent.name.trim()),
+          phone: changed(details.phone, editStudent.phone.trim()),
+          guardianName: changed(details.guardianName, editStudent.guardianName.trim()),
+          alternatePhone: changed(details.alternatePhone, editStudent.alternatePhone.trim()),
+          dateOfBirth: changed(dateOfBirth, editStudent.dateOfBirth ?? ''),
+          address: changed(address.trim(), editStudent.address?.trim() ?? ''),
+          email: changed(email.trim(), editStudent.email?.trim() ?? ''),
+          fees: changed(fees, editStudent.fees),
+          batchId: changed(selectedBatchId, originalBatchId),
+          enrollDays: daysChanged ? enrollDays : undefined,
+          enrollmentSource: changed(source || null, editStudent.enrollmentSource ?? null),
+          internalNotes: changed(details.internalNotes, editStudent.internalNotes.trim()),
+        })
+      } else if (isReEnroll && prefillData) {
         await reEnrollStudent({ ...details, studentId: prefillData.id, currentBatch: batch || undefined })
       } else {
-        await createStudent({ ...details, joiningDate, batch: batch || undefined })
+        await createStudent({ ...details, joiningDate, batch: batch || undefined, enquiryId })
       }
       router.refresh()
       onSuccess()
@@ -118,7 +150,7 @@ export default function AddStudentModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
       <div className="relative bg-so-card border border-so-border rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col shadow-2xl">
         <div className="px-6 py-4 border-b border-so-border flex items-center justify-between">
-          <h2 className="text-lg font-bold text-so-text">{isReEnroll ? `Re-enroll ${prefillData?.name ?? 'Student'}` : 'Enroll Student'}</h2>
+          <h2 className="text-lg font-bold text-so-text">{editStudent ? `Edit Student - ${editStudent.name}` : isReEnroll ? `Re-enroll ${prefillData?.name ?? 'Student'}` : 'Enroll Student'}</h2>
           <button type="button" onClick={onClose} className="text-so-grey hover:text-so-accent transition-colors" aria-label="Close">
             <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
@@ -142,16 +174,22 @@ export default function AddStudentModal({
             <div><label className={labelClass}>Fees (₹)</label><input className={inputClass} type="number" min="0" step="0.01" value={fee} placeholder="0" onChange={e => setFee(e.target.value)} /></div>
             <div>
               <label className={labelClass}>Batch</label>
-              <select className="w-full bg-so-surface text-sm text-so-text px-3 py-2.5 border border-so-border rounded-lg focus:outline-none focus:ring-1 focus:ring-so-accent cursor-pointer" value={batch} onChange={e => {
+              <select className="w-full bg-so-surface text-sm text-so-text px-3 py-2.5 border border-so-border rounded-lg focus:outline-none focus:ring-1 focus:ring-so-accent cursor-pointer" value={selectedBatchId} onChange={e => {
                 setBatch(e.target.value)
                 const selected = batchList.find(item => item.id === e.target.value)
-                if (selected) setFee(String(selected.fees ?? 0))
+                if (selected && (!editStudent || (Number(fee) === 0 && (selected.fees ?? 0) > 0))) setFee(String(selected.fees ?? 0))
               }}>
                 <option value="">No batch</option>
+                {editStudent && originalBatchId && !batchList.some(item => item.id === originalBatchId) && (
+                  <option value={originalBatchId}>{editStudent.currentBatch || 'Current batch'}</option>
+                )}
                 {batchList.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </div>
-            <div><label className={labelClass}>Joining Date</label><input className={inputClass} type="date" value={joiningDate} onChange={e => setJoiningDate(e.target.value)} disabled={isReEnroll} /></div>
+            <div>
+              <label className={labelClass}>Joining Date</label>
+              <input className={inputClass} type="date" value={joiningDate} onChange={e => setJoiningDate(e.target.value)} disabled={isReEnroll} readOnly={!!editStudent} />
+            </div>
 
               <fieldset className="md:col-span-2"><legend className={labelClass}>Enroll Days</legend><div className="flex flex-wrap gap-3">{(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const).map(day => <label key={day} className="flex items-center gap-2 text-sm text-so-text"><input type="checkbox" checked={enrollDays.includes(day)} onChange={e => setEnrollDays(e.target.checked ? [...enrollDays, day] : enrollDays.filter(value => value !== day))} />{day}</label>)}</div></fieldset>
             <div>
@@ -165,14 +203,14 @@ export default function AddStudentModal({
 
             </div>
             {error && <p className="text-sm text-so-red" role="alert">{error}</p>}
-            <p className="text-xs text-so-muted">Fee payments are recorded separately after enrollment.</p>
+            {!editStudent && <p className="text-xs text-so-muted">Fee payments are recorded separately after enrollment.</p>}
           </div>
         </div>
         <div className="px-6 py-4 border-t border-so-border flex justify-end gap-3">
           <button type="button" onClick={onClose} className="px-4 py-2.5 border border-so-border text-so-muted rounded-lg text-sm font-medium hover:border-so-accent hover:text-so-text transition-colors">Cancel</button>
           <button type="button" onClick={save} disabled={saving} className="px-5 py-2.5 bg-so-accent text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2">
             {saving && <Loader2 className="w-4 h-4 animate-spin shrink-0" strokeWidth={1.75} />}
-            {isReEnroll ? 'Confirm Re-enrollment' : 'Enroll Student'}
+            {editStudent ? 'Save Changes' : isReEnroll ? 'Confirm Re-enrollment' : 'Enroll Student'}
           </button>
         </div>
       </div>

@@ -21,6 +21,10 @@ export default function DueClearanceModal({ student, receipt, onClose, onSuccess
   const submit = async () => {
     if (saving) return
     setError('')
+    if (!paymentDate || paymentDate < receipt.date || paymentDate > getTodayIST()) {
+      setError('Choose a payment date from the original receipt date through today')
+      return
+    }
     const paying = Number(amount)
     if (!Number.isFinite(paying) || paying <= 0 || paying > receipt.remainingAmount) {
       setError(`Enter an amount from ₹0.01 to ${formatCurrency(receipt.remainingAmount)}`)
@@ -54,7 +58,7 @@ export default function DueClearanceModal({ student, receipt, onClose, onSuccess
             <p className="text-so-muted">Payment For: {receipt.coveredFrom && receipt.coveredUntil ? `${formatDate(receipt.coveredFrom)} to ${formatDate(receipt.coveredUntil)}` : 'Unavailable'}</p>
           </div>
           <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Partial Due Amount (₹)</label><input className={inputClass} type="number" min="0.01" max={receipt.remainingAmount} step="0.01" value={amount} readOnly /></div>
-          <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Amount Received On</label><input className={inputClass} type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} /></div>
+          <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Amount Received On</label><input className={inputClass} type="date" min={receipt.date} max={getTodayIST()} value={paymentDate} onChange={e => setPaymentDate(e.target.value)} /></div>
           <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Payment Method</label><div className="flex flex-wrap gap-2">{(['cash', 'upi', 'card', 'other'] as const).map(method => <button key={method} type="button" onClick={() => setPaymentMethod(method)} className={`px-3 py-1.5 text-xs font-semibold rounded-full ${paymentMethod === method ? 'bg-so-accent text-white' : 'border border-so-border text-so-muted hover:border-so-accent'}`}>{method.toUpperCase()}</button>)}</div></div>
           <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Transaction ID</label><input className={inputClass} value={transactionId} onChange={e => setTransactionId(e.target.value)} /></div>
           <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Note (Optional)</label><textarea className="w-full bg-so-surface text-sm text-so-text placeholder:text-so-grey px-3 py-2.5 border border-so-border rounded-lg resize-none focus:outline-none focus:ring-1 focus:ring-so-accent" rows={2} value={note} onChange={e => setNote(e.target.value)} /></div>

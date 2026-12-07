@@ -139,6 +139,14 @@ export type BatchStudentRosters = {
   historyStudents: Student[]
 }
 
+export async function getInactiveStudentPrefill(session: Awaited<ReturnType<typeof getServerSession>>, id: string) {
+  const { supabase, academyId } = session
+  const { data, error } = await supabase.from('students').select(STUDENT_FIELDS)
+    .eq('academy_id', academyId).eq('id', id).eq('status', 'inactive').maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? mapStudentRow(data as StudentRow, undefined, []) : null
+}
+
 export async function getStudentsByBatch(batchId: string): Promise<BatchStudentRosters> {
   const { supabase, academyId } = await getServerSession()
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(batchId)

@@ -40,6 +40,11 @@ function checkDate(date: string, label: string) {
   }
 }
 
+function isReceiptCoverageConflict(error: { code: string; message: string }) {
+  return (error.code === '23P01' && error.message.includes('student_payments_no_overlapping_coverage')) ||
+    (error.code === '23505' && error.message.includes('idx_student_payments_one_receipt_per_period'))
+}
+
 function revalidateStudent(studentId?: string) {
   revalidatePath('/students')
   revalidatePath('/dashboard')
@@ -83,6 +88,7 @@ export async function createStudent(data: {
   dateOfBirth?: string
   enrollmentSource?: EnrollmentSource
   internalNotes?: string
+  enquiryId?: string
 }) {
   const { supabase, academyId, role } = await getServerSession()
   if (!['owner', 'manager', 'receptionist'].includes(role)) throw new Error('Not authorized to enroll students')
@@ -90,6 +96,7 @@ export async function createStudent(data: {
   if (!/^[0-9]{10}$/.test(data.phone)) throw new Error('A 10-digit phone number is required')
   checkDate(data.joiningDate, 'Joining date')
   if (data.dateOfBirth) checkDate(data.dateOfBirth, 'Date of birth')
+  if (data.enquiryId !== undefined && !UUID_PATTERN.test(data.enquiryId)) throw new Error('Invalid enquiry')
 
   const { data: existing, error: duplicateError } = await supabase.from('students')
     .select('id').eq('academy_id', academyId).eq('phone', Number(data.phone)).maybeSingle()
@@ -97,8 +104,7 @@ export async function createStudent(data: {
   if (existing) throw new Error('DUPLICATE_PHONE')
 
   const batchId = await resolveBatch(supabase, academyId, data.batch)
-  const { data: student, error } = await supabase.from('students').insert({
-    academy_id: academyId,
+  const profile = {
     name: data.name.trim(),
     phone: Number(data.phone),
     alternate_phone: data.alternatePhone?.trim() || null,
@@ -107,11 +113,24 @@ export async function createStudent(data: {
     batch_id: batchId,
     fees: paise(data.fees ?? 0),
     joining_date: data.joiningDate,
-    status: 'active',
     date_of_birth: data.dateOfBirth || null,
     enrollment_source: data.enrollmentSource ?? null,
     internal_notes: data.internalNotes?.trim() ?? '',
-  }).select('id').single()
+  }
+
+  if (data.enquiryId) {
+    const { data: studentId, error } = await supabase.rpc('enroll_student_from_enquiry', {
+      p_enquiry_id: data.enquiryId, p_student: profile,
+    })
+    if (error?.code === '23505' && error.message.includes('students_phone_per_academy')) throw new Error('DUPLICATE_PHONE')
+    if (error) throw new Error(error.message)
+    revalidatePath('/enquiries')
+    revalidateStudent(studentId)
+    return { id: studentId }
+  }
+
+  const { data: student, error } = await supabase.from('students')
+    .insert({ ...profile, academy_id: academyId, status: 'active' }).select('id').single()
   if (error) throw new Error(error.message)
   revalidateStudent(student.id)
   return { id: student.id }
@@ -201,8 +220,12 @@ export async function createFeeReceipt(data: {
     status: 'active',
     note: data.note?.trim() ?? '',
   })
+  if (error && isReceiptCoverageConflict(error)) {
+    return { error: 'These dates overlap an existing receipt. Check the latest coverage and choose different dates.' }
+  }
   if (error) throw new Error(error.message)
   revalidateStudent(data.studentId)
+  return { error: null }
 }
 
 export async function settlePendingDue(data: {
@@ -234,7 +257,7 @@ export async function settlePendingDue(data: {
     p_date: data.paymentDate,
     p_payment_method: data.paymentMethod,
     p_note: data.note?.trim() ?? '',
-    p_transaction_id: data.transactionId?.trim() || null,
+    p_transaction_id: data.transactionId?.trim() || undefined,
   })
   if (error) throw new Error(error.message)
   revalidateStudent(data.studentId)
@@ -251,19 +274,26 @@ export async function voidPayment(paymentId: string, studentId?: string) {
   revalidateStudent(studentId ?? data.student_id)
 }
 
-export async function adjustDueDate(data: { studentId: string; nextDueDate: string; reason: string }) {
+export async function adjustDueDate(data: { studentId: string; receiptId: string; expectedDueDate: string; nextDueDate: string }) {
   const { supabase, role } = await getServerSession()
   if (role !== 'owner' && role !== 'manager') throw new Error('Only owners and managers can adjust due dates')
   checkDate(data.nextDueDate, 'Next due date')
-  if (!data.reason.trim()) throw new Error('A reason is required')
-  // The migration creates this RPC. It locks and validates the latest receipt before changing its date.
-  const { error } = await supabase.rpc('adjust_student_receipt_due_date' as never, {
+  checkDate(data.expectedDueDate, 'Original due date')
+  const { error } = await supabase.rpc('adjust_student_receipt_due_date', {
     p_student_id: data.studentId,
+    p_receipt_id: data.receiptId,
+    p_expected_due_date: data.expectedDueDate,
     p_next_due_date: data.nextDueDate,
-    p_reason: data.reason.trim(),
-  } as never)
+  })
+  if (error?.code === 'PT409') {
+    return { error: 'The current receipt or due date changed. Cancel and reopen the adjustment.', stale: true }
+  }
+  if (error && isReceiptCoverageConflict(error)) {
+    return { error: 'This due date overlaps another fee receipt. Choose an earlier due date.', stale: false }
+  }
   if (error) throw new Error(error.message)
   revalidateStudent(data.studentId)
+  return { error: null, stale: false }
 }
 
 export async function dropoutStudent(data: { studentId: string; reason: string }) {
@@ -299,9 +329,12 @@ export async function updateStudent(id: string, data: {
   phone?: string
   alternatePhone?: string
   guardianName?: string
+  address?: string
+  email?: string
+  enrollDays?: EnrollmentDay[]
   batchId?: string
   dateOfBirth?: string
-  enrollmentSource?: EnrollmentSource
+  enrollmentSource?: EnrollmentSource | null
   internalNotes?: string
   fees?: number
 }) {
@@ -314,13 +347,21 @@ export async function updateStudent(id: string, data: {
   }
   if (data.alternatePhone !== undefined) payload.alternate_phone = data.alternatePhone.trim() || null
   if (data.guardianName !== undefined) payload.guardian_name = data.guardianName.trim() || null
+  const details = enrollmentDetails(data)
+  if (data.address !== undefined) payload.address = details.address
+  if (data.email !== undefined) payload.email = details.email
+  if (data.enrollDays !== undefined) payload.enroll_days = details.enroll_days
   if (data.dateOfBirth !== undefined) payload.date_of_birth = data.dateOfBirth || null
   if (data.enrollmentSource !== undefined) payload.enrollment_source = data.enrollmentSource
   if (data.internalNotes !== undefined) payload.internal_notes = data.internalNotes.trim()
   if (data.fees !== undefined) payload.fees = paise(data.fees)
   if (data.batchId !== undefined) payload.batch_id = await resolveBatch(supabase, academyId, data.batchId)
-  const { error } = await supabase.from('students').update(payload).eq('academy_id', academyId).eq('id', id)
+  if (Object.keys(payload).length === 0) return
+
+  const { data: updated, error } = await supabase.from('students').update(payload)
+    .eq('academy_id', academyId).eq('id', id).select('id').maybeSingle()
   if (error) throw new Error(error.message)
+  if (!updated) throw new Error('Student could not be updated')
   revalidateStudent(id)
 }
 

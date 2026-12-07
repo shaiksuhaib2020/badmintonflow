@@ -1,7 +1,7 @@
 import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns'
 import type { Student } from '@/lib/types/students'
 import { formatCurrency } from '@/lib/utils'
-import type { ReceiptRow } from './types'
+import type { HistoryReceiptRow, ReceiptRow } from './types'
 
 function parseDate(value: string | undefined) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
@@ -22,7 +22,7 @@ function compareDescending(a: number, b: number): number {
 }
 
 /** Activity logs use issue time; the editable payment date still controls date filters. */
-export function compareReceiptRows(a: ReceiptRow, b: ReceiptRow): number {
+export function compareReceiptRows(a: HistoryReceiptRow, b: HistoryReceiptRow): number {
   return compareDescending(
     creationTime(a.receipt.createdAt, a.receipt.date),
     creationTime(b.receipt.createdAt, b.receipt.date),
@@ -67,6 +67,10 @@ export function formatPaymentFor({ student, receipt }: ReceiptRow): string {
   const coverage = receipt.paymentType === 'due_clearance'
     ? student.paymentHistory.find(payment => payment.id === receipt.settlesPaymentId)
     : receipt
+  return formatReceiptCoverage(coverage)
+}
+
+export function formatReceiptCoverage(coverage: Pick<HistoryReceiptRow['receipt'], 'coveredFrom' | 'coveredUntil'> | undefined): string {
   if (!coverage || !parseDate(coverage.coveredFrom) || !parseDate(coverage.coveredUntil)) return '-'
   return `${formatTransactionDate(coverage.coveredFrom)} to ${formatTransactionDate(coverage.coveredUntil)}`
 }
@@ -81,11 +85,11 @@ export function getDueIndicator(student: Student, today: string) {
   return { label: `Due in ${days}d`, color: 'text-so-yellow' }
 }
 
-export function formatOutstandingSince(date: string, today: string): string {
+export function formatOutstandingAge(date: string, today: string): string | undefined {
   const received = parseDate(date)
   const current = parseDate(today)
-  if (!received || !current) return '-'
-  return `${formatTransactionDate(date)} · ${Math.max(0, differenceInCalendarDays(current, received))}d`
+  if (!received || !current) return undefined
+  return `${Math.max(0, differenceInCalendarDays(current, received))}d outstanding`
 }
 
 export function getReminderHref(phone: string, message: string): string | null {

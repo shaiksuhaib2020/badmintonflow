@@ -10,21 +10,21 @@ import { calcAge, formatCurrency, formatDate } from '@/lib/utils'
 import {
   ArrowLeft, Phone, User, Calendar, Shield, IndianRupee, Users,
   CheckCircle, X, 
-  AlertCircle, ChevronLeft, ChevronRight, Pencil, Compass,
+  AlertCircle, ChevronLeft, ChevronRight, Pencil, Compass, MapPin, Mail,
 } from 'lucide-react'
 import FeeReceiptModal from '@/components/transactions/FeeReceiptModal'
 import CoachingTransactions from '@/components/transactions/CoachingTransactions'
-import EditStudentModal from '@/components/students/EditStudentModal'
-import { adjustDueDate } from '@/app/(management)/students/actions'
+import AddStudentModal from '@/components/students/AddStudentModal'
+import CurrentMembership from './CurrentMembership'
 
 type ProfileTab = 'details' | 'transactions' | 'attendance'
 
 const InfoRow = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) => (
   <div className="flex items-start gap-3">
     <span className="text-so-muted mt-0.5 w-4 h-4 flex-shrink-0">{icon}</span>
-    <div>
+    <div className="min-w-0">
       <p className="text-xs text-so-muted">{label}</p>
-      <div className="text-sm text-so-text mt-0.5">{value}</div>
+      <div className="text-sm text-so-text mt-0.5 break-words">{value}</div>
     </div>
   </div>
 )
@@ -51,20 +51,9 @@ export default function StudentProfileView({ student, batches = [], attendance =
 
   const [profileTab, setProfileTab] = useState<ProfileTab>('details')
   const [renewTarget, setRenewTarget] = useState(false)
-  const [showAdjust, setShowAdjust] = useState(false)
-  const [adjustedDate, setAdjustedDate] = useState(student.nextDueDate)
-  const [adjustReason, setAdjustReason] = useState('')
-  const [isAdjusting, setIsAdjusting] = useState(false)
-  const [actionError, setActionError] = useState('')
   const [showEdit, setShowEdit] = useState(false)
   const [viewYear, setViewYear] = useState(new Date().getFullYear())
   const [viewMonth, setViewMonth] = useState(new Date().getMonth())
-
-  const totalCollected = (student.paymentHistory || [])
-    .filter(p => p.status !== 'deleted')
-    .reduce((sum, p) => sum + p.amount, 0)
-
-  const totalDue = student.pendingAmount + (student.membershipReceiptId && (student.status === 'expired' || student.status === 'due-soon') ? student.fees : 0)
 
   const formatDateLabel = (dateStr: string) => {
     if (!dateStr) return '—'
@@ -215,99 +204,51 @@ export default function StudentProfileView({ student, batches = [], attendance =
         <div className="bg-so-card border border-so-border rounded-xl shadow-sm p-6">
           <h3 className="text-xs text-so-muted uppercase tracking-wider mb-4">Personal Information</h3>
           <div className="grid grid-cols-2 gap-x-12 gap-y-4">
-            <InfoRow icon={<User className="w-4 h-4" />} label="Name" value={student.name} />
-            <InfoRow icon={<Phone className="w-4 h-4" />} label="Mobile Number" value={student.phone} />
-            {student.dateOfBirth && (
-              <InfoRow
-                icon={<Calendar className="w-4 h-4" />}
-                label="Date of Birth"
-                value={
-                  <span className="flex items-center gap-1.5">
-                    {formatDate(student.dateOfBirth)}
-                    <span className="text-xs text-so-muted font-normal">(Age: {calcAge(student.dateOfBirth)})</span>
-                  </span>
-                }
-              />
-            )}
-            <InfoRow icon={<Phone className="w-4 h-4" />} label="Alternate Number" value={student.alternatePhone || '-'} />
-            <InfoRow icon={<Shield className="w-4 h-4" />} label="Guardian" value={student.guardianName || '-'} />
+            <InfoRow icon={<User className="w-4 h-4" />} label="Student Name" value={student.name} />
+            <InfoRow icon={<Phone className="w-4 h-4" />} label="Phone Number" value={student.phone || '-'} />
+            <InfoRow icon={<Shield className="w-4 h-4" />} label="Guardian Name" value={student.guardianName || '-'} />
+            <InfoRow icon={<Phone className="w-4 h-4" />} label="Alternate Phone" value={student.alternatePhone || '-'} />
+            <InfoRow
+              icon={<Calendar className="w-4 h-4" />}
+              label="Date of Birth"
+              value={student.dateOfBirth ? (
+                <span className="flex items-center gap-1.5">
+                  {formatDate(student.dateOfBirth)}
+                  <span className="text-xs text-so-muted font-normal">(Age: {calcAge(student.dateOfBirth)})</span>
+                </span>
+              ) : '-'}
+            />
+            <InfoRow icon={<MapPin className="w-4 h-4" />} label="Address" value={<span className="whitespace-pre-wrap">{student.address || '-'}</span>} />
+            <InfoRow icon={<Mail className="w-4 h-4" />} label="Email" value={student.email || '-'} />
           </div>
 
           <div className="border-t border-so-border my-6"></div>
 
-          <h3 className="text-xs text-so-muted uppercase tracking-wider mb-4 mt-6">More Information</h3>
+          <h3 className="text-xs text-so-muted uppercase tracking-wider mb-4 mt-6">Coaching Details</h3>
           <div className="grid grid-cols-2 gap-x-12 gap-y-4">
+            <InfoRow icon={<IndianRupee className="w-4 h-4" />} label="Fees" value={`₹ ${student.fees.toLocaleString('en-IN')}`} />
+            <InfoRow icon={<Users className="w-4 h-4" />} label="Batch" value={getBatchName(student.currentBatch || student.currentBatchId)} />
             <InfoRow icon={<Calendar className="w-4 h-4" />} label="Joining Date" value={formatDateLabel(student.startDate)} />
-            <InfoRow icon={<IndianRupee className="w-4 h-4" />} label="Fee" value={`₹ ${student.fees.toLocaleString('en-IN')}`} />
-            <InfoRow icon={<Calendar className="w-4 h-4" />} label="Membership Start" value={formatDateLabel(student.membershipStartDate)} />
-            <InfoRow icon={<Calendar className="w-4 h-4" />} label="Valid Until" value={<span className="text-so-accent font-semibold">{formatDateLabel(student.nextDueDate)}</span>} />
-            <InfoRow icon={<Users className="w-4 h-4" />} label="Current Batch" value={getBatchName(student.currentBatch)} />
+            <InfoRow icon={<Calendar className="w-4 h-4" />} label="Enroll Days" value={student.enrollDays?.join(', ') || '-'} />
             <InfoRow
               icon={<Compass className="w-4 h-4" />}
-              label="Source"
-              value={<span className="capitalize">{student.enrollmentSource ? student.enrollmentSource.replace('-', ' ') : '-'}</span>}
+              label="Enrollment Source"
+              value={<span className="capitalize">{student.enrollmentSource?.replace('social-media', 'social media') || '-'}</span>}
             />
+            <InfoRow icon={<Calendar className="w-4 h-4" />} label="Membership Start" value={formatDateLabel(student.membershipStartDate)} />
+            <InfoRow icon={<Calendar className="w-4 h-4" />} label="Valid Until" value={<span className="text-so-accent font-semibold">{formatDateLabel(student.nextDueDate)}</span>} />
           </div>
 
-          <div className="mt-6 bg-so-surface border border-so-border rounded-lg p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-so-text">Current Membership</h3>
-              {student.status !== 'inactive' && student.status !== 'dropout' && <button onClick={() => setRenewTarget(true)} className="flex items-center gap-2 bg-so-accent text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity shadow-sm">Issue Fee Receipt</button>}
-            </div>
-            {student.membershipReceiptId ? <div className="text-sm text-so-text space-y-1">
-              <p>Coverage: {formatDateLabel(student.membershipStartDate)} to {formatDateLabel(student.nextDueDate)}</p>
-              <p>Outstanding balance: {formatCurrency(student.pendingAmount)}</p>
-              {canAdjustDueDate && <button onClick={() => setShowAdjust(value => !value)} className="px-4 py-2 border border-so-border text-so-muted rounded-lg text-sm font-medium hover:border-so-accent hover:text-so-text transition-colors">Adjust Due Date</button>}
-            </div> : <div className="text-sm text-so-muted"><p>No active coverage receipt. Coverage begins when a fee receipt is issued.</p>{student.pendingAmount > 0 && <p>Historical outstanding balance: {formatCurrency(student.pendingAmount)}</p>}</div>}
-            {showAdjust && student.membershipReceiptId && <div className="space-y-3">
-              <label className="text-xs font-medium text-so-muted mb-1.5 block">New Due Date</label>
-              <input type="date" value={adjustedDate} min={student.membershipStartDate} onChange={e => setAdjustedDate(e.target.value)} className="w-full bg-so-surface text-sm text-so-text placeholder:text-so-grey px-3 py-2.5 border border-so-border rounded-lg focus:outline-none focus:ring-1 focus:ring-so-accent focus:border-so-accent transition-colors" />
-              <label className="text-xs font-medium text-so-muted mb-1.5 block">Reason</label>
-              <input type="text" value={adjustReason} onChange={e => setAdjustReason(e.target.value)} className="w-full bg-so-surface text-sm text-so-text placeholder:text-so-grey px-3 py-2.5 border border-so-border rounded-lg focus:outline-none focus:ring-1 focus:ring-so-accent focus:border-so-accent transition-colors" />
-              <button disabled={isAdjusting} onClick={async () => {
-                setIsAdjusting(true); setActionError('')
-                try { await adjustDueDate({ studentId: student.id, nextDueDate: adjustedDate, reason: adjustReason }); setShowAdjust(false); router.refresh() }
-                catch (err) { setActionError(err instanceof Error ? err.message : 'Could not adjust due date') }
-                finally { setIsAdjusting(false) }
-              }} className="flex items-center gap-2 bg-so-accent text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50">{isAdjusting ? 'Saving...' : 'Save Adjustment'}</button>
-              {actionError && <p role="alert" className="text-sm text-so-red">{actionError}</p>}
-            </div>}
+          <div className="mt-6 p-3 bg-so-surface rounded-lg border border-so-border">
+            <p className="text-xs text-so-muted mb-1">Notes</p>
+            <p className="text-sm text-so-text whitespace-pre-wrap break-words">{student.internalNotes || '-'}</p>
           </div>
-
-          {student.internalNotes && (
-            <div className="mt-6 p-3 bg-so-surface rounded-lg border border-so-border">
-              <p className="text-xs text-so-muted mb-1">Internal Notes</p>
-              <p className="text-sm text-so-text">{student.internalNotes}</p>
-            </div>
-          )}
         </div>
       )}
 
       {profileTab === 'transactions' && (
         <div>
-          {/* 3 Summary cards */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-so-card border border-so-border rounded-xl shadow-sm p-4">
-              <span className="text-so-muted text-xs uppercase tracking-wider font-semibold">Total Due</span>
-              <div className={`text-2xl font-bold mt-2 ${totalDue > 0 ? 'text-so-red' : 'text-so-muted'}`}>
-                ₹ {totalDue.toLocaleString('en-IN')}
-              </div>
-            </div>
-            <div className="bg-so-card border border-so-border rounded-xl shadow-sm p-4">
-              <span className="text-so-muted text-xs uppercase tracking-wider font-semibold">
-                Collected <span className="lowercase font-normal">(All Time)</span>
-              </span>
-              <div className="text-2xl font-bold mt-2 text-so-emerald">
-                ₹ {totalCollected.toLocaleString('en-IN')}
-              </div>
-            </div>
-            <div className="bg-so-card border border-so-border rounded-xl shadow-sm p-4">
-              <span className="text-so-muted text-xs uppercase tracking-wider font-semibold">Batch</span>
-              <div className="text-2xl font-bold mt-2 text-so-text capitalize">
-                {student.currentBatch || 'No Batch'}
-              </div>
-            </div>
-          </div>
+          <CurrentMembership student={student} canAdjustDueDate={canAdjustDueDate} onIssue={() => setRenewTarget(true)} />
 
           <div className="mt-6">
             <CoachingTransactions key={student.id} students={[student]} scope={{ kind: 'student', studentId: student.id }} />
@@ -457,13 +398,12 @@ export default function StudentProfileView({ student, batches = [], attendance =
       )}
 
       {showEdit && (
-        <EditStudentModal
-          student={student}
+        <AddStudentModal
+          key={student.id}
+          editStudent={student}
           batches={batches}
           onClose={() => setShowEdit(false)}
-          onSave={() => {
-            setShowEdit(false)
-          }}
+          onSuccess={() => setShowEdit(false)}
         />
       )}
     </div>

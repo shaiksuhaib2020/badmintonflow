@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import type { Student } from '@/lib/types/students'
 import type { Batch } from '@/lib/types/batches'
-import { Search, UserPlus, MoreVertical, CheckCircle } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, Search, UserPlus, MoreVertical, CheckCircle } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
 import AddStudentModal from '@/components/students/AddStudentModal'
@@ -19,6 +19,15 @@ import {
 } from '@/app/(management)/students/actions'
 
 type TabType = 'active' | 'inactive' | 'dropout'
+
+const compareNames = (a: Student, b: Student) => a.name.localeCompare(b.name)
+const studentSorts = {
+  'name-asc': { label: 'Name (A–Z)', compare: compareNames },
+  'name-desc': { label: 'Name (Z–A)', compare: (a: Student, b: Student) => compareNames(b, a) },
+  newest: { label: 'Enrollment date (newest)', compare: (a: Student, b: Student) => b.startDate.localeCompare(a.startDate) || compareNames(a, b) },
+  oldest: { label: 'Enrollment date (oldest)', compare: (a: Student, b: Student) => a.startDate.localeCompare(b.startDate) || compareNames(a, b) },
+} as const
+type StudentSort = keyof typeof studentSorts
 
 interface ActionMenuState {
   student: Student
@@ -81,6 +90,9 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
 
   const [activeTab, setActiveTab] = useState<TabType>('active')
   const [searchQuery, setSearchQuery] = useState('')
+  const [sortByTab, setSortByTab] = useState<Record<TabType, StudentSort>>({
+    active: 'name-asc', inactive: 'name-asc', dropout: 'name-asc',
+  })
   const [activeBatchFilter, setActiveBatchFilter] = useState<string>('all')
   const [showAddModal, setShowAddModal] = useState(false)
   const [reEnrollPrefill, setReEnrollPrefill] = useState<Student | null>(null)
@@ -273,7 +285,6 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
       s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.phone.includes(searchQuery)
     )
-    .sort((a, b) => a.name.localeCompare(b.name))
 
   const dropoutStudents = students
     .filter(s => s.status === 'dropout')
@@ -282,7 +293,6 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
       s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       s.phone.includes(searchQuery)
     )
-    .sort((a, b) => a.name.localeCompare(b.name))
 
   const activeCount = students.filter(s => s.status !== 'dropout' && s.status !== 'inactive').length
 
@@ -300,6 +310,8 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
 
   const inactiveCount = students.filter(s => s.status === 'inactive').length
   const dropoutCount = students.filter(s => s.status === 'dropout').length
+  const visibleStudents = { active: activeStudents, inactive: inactiveStudents, dropout: dropoutStudents }[activeTab]
+    .sort(studentSorts[sortByTab[activeTab]].compare)
 
   const getTotalDue = (s: Student) => {
     return s.pendingAmount + (s.membershipReceiptId && (s.status === 'expired' || s.status === 'due-soon') ? s.fees : 0)
@@ -379,20 +391,8 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
           </button>
         </div>
 
-        {/* Search bar */}
-        <div className="relative mb-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-so-muted" />
-          <input
-            type="text"
-            placeholder="Search by name or phone..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full bg-white border border-so-border rounded-lg pl-9 pr-4 py-2 text-sm text-so-text placeholder:text-so-muted focus:outline-none focus:border-so-accent"
-          />
-        </div>
-
         {/* Tab bar */}
-        <div className="flex items-center gap-2 border-b border-so-border mb-6">
+        <div className="flex items-center gap-2 border-b border-so-border mb-4">
           {(['active', 'inactive', 'dropout'] as TabType[]).map(tab => (
             <button
               key={tab}
@@ -413,6 +413,35 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
               </span>
             </button>
           ))}
+        </div>
+
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden="true" strokeWidth={1.75} className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-so-muted" />
+            <input
+              type="text"
+              aria-label="Search students by name or phone"
+              placeholder="Search by name or phone..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full rounded-lg border border-so-border bg-so-card py-2 pl-9 pr-4 text-sm text-so-text placeholder:text-so-muted focus:border-so-accent focus:outline-none"
+            />
+          </div>
+          <div className="relative shrink-0">
+            <ArrowDownUp aria-hidden="true" strokeWidth={1.75} className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-so-muted" />
+            <select
+              aria-label="Sort students"
+              value={sortByTab[activeTab]}
+              onChange={e => {
+                const sort = e.target.value as StudentSort
+                setSortByTab(previous => ({ ...previous, [activeTab]: sort }))
+              }}
+              className="w-full cursor-pointer appearance-none rounded-lg border border-so-border bg-so-card py-2 pl-9 pr-8 text-sm text-so-text focus:border-so-accent focus:outline-none"
+            >
+              {Object.entries(studentSorts).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <ChevronDown aria-hidden="true" strokeWidth={1.75} className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-so-muted" />
+          </div>
         </div>
 
         {/* Batch Filters & Context */}
@@ -496,7 +525,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-so-border">
-                      {activeStudents.map(student => (
+                      {visibleStudents.map(student => (
                         <tr key={student.id} className="bg-so-card hover:bg-so-surface/60 border-b border-so-border transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap">
                             <button
@@ -601,7 +630,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-so-border">
-                      {inactiveStudents.map(student => (
+                      {visibleStudents.map(student => (
                         <tr key={student.id} className="bg-so-card hover:bg-so-surface/60 border-b border-so-border transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap">
                             <button
@@ -712,7 +741,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-so-border">
-                      {dropoutStudents.map(student => (
+                      {visibleStudents.map(student => (
                         <tr key={student.id} className="bg-so-card hover:bg-so-surface/60 border-b border-so-border transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap">
                             <button

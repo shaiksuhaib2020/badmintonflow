@@ -1,0 +1,69 @@
+@property --bw-receipt-details {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.scroller {
+  container-type: inline-size;
+}
+
+.table {
+  --bw-receipt-details: 0;
+  --actions-width: 6rem;
+  --coverage-width: 14rem;
+  --reference-width: 10rem;
+  --notes-width: 18rem;
+  --compact-width: max(100cqi, 44rem + var(--actions-width));
+  --details-width: var(--coverage-width) + var(--reference-width) + var(--notes-width);
+
+  /* Reserve the compact width and grow only the three columns on its right. */
+  width: calc(var(--compact-width) + var(--bw-receipt-details) * (var(--details-width)));
+  table-layout: fixed;
+  transition: --bw-receipt-details 200ms ease;
+}
+
+.table[data-expanded='true'] {
+  --bw-receipt-details: 1;
+}
+
+.table[data-partial='true'] {
+  --actions-width: clamp(13rem, 29cqi, 21rem);
+}
+
+.actions {
+  width: var(--actions-width);
+}
+
+.coverage { --detail-width: var(--coverage-width); }
+.reference { --detail-width: var(--reference-width); }
+.notes { --detail-width: var(--notes-width); }
+
+.detailTrack {
+  width: calc(var(--bw-receipt-details) * var(--detail-width));
+}
+
+.detailCell {
+  padding: 0;
+  overflow: hidden;
+}
+
+.detailCell > span {
+  display: block;
+  width: var(--detail-width);
+  max-height: 0;
+  overflow: hidden;
+  padding-inline: .75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: var(--bw-receipt-details);
+}
+
+.table[data-expanded='true'] .detailCell > span {
+  max-height: none;
+  padding-block: .75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table { transition: none; }
+}
