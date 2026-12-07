@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:types": "npx supabase gen types typescript --project-id flyvqsuovlamnybuvxgq --schema public > src/lib/supabase/database.types.ts"
+    "db:types": "node --env-file=.env.local scripts/generate-database-types.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.4",

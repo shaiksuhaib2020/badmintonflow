@@ -1,5 +1,19 @@
 # Supabase migrations
 
+## Student receipt coverage (22 November 2026)
+
+Run the entire `20261122000001_student_receipt_coverage.sql` in Supabase SQL
+Editor before deploying the app with the reason-free adjustment form. This
+migration builds the overlap constraint and replaces the old adjustment RPC in a
+single transaction. An existing overlap aborts the migration so it can be
+resolved before retrying.
+
+Dated original receipts reserve coverage through the day before their next due
+date. Voiding an original releases that range. Inactive originals retain their
+coverage history, and clearance or undated legacy rows reserve no dates.
+The adjustment RPC checks the current receipt and expected due date, then
+appends the old date, new date, staff ID, and adjustment date to the existing note.
+
 ## Development fee repair (14 November 2026)
 
 These two revised SQL files target the mixed-unit development database inspected

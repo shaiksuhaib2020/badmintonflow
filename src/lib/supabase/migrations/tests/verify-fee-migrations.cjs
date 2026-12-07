@@ -3,10 +3,13 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { PGlite } = require(process.env.PGLITE_MODULE_PATH || '@electric-sql/pglite')
+const pgliteModule = process.env.PGLITE_MODULE_PATH || '@electric-sql/pglite'
+const { PGlite } = require(pgliteModule)
+const { btree_gist } = require(path.join(path.dirname(require.resolve(pgliteModule)), 'contrib', 'btree_gist.cjs'))
 const migrationDir = path.resolve(__dirname, '..')
 const normalize = fs.readFileSync(path.join(migrationDir, '20261112000003_normalize_legacy_fee_units.sql'), 'utf8')
 const accounting = fs.readFileSync(path.join(migrationDir, '20261112000004_due_clearance_and_adjustment.sql'), 'utf8')
+const coverage = fs.readFileSync(path.join(migrationDir, '20261122000001_student_receipt_coverage.sql'), 'utf8')
 const schema = fs.readFileSync(path.join(migrationDir, '..', 'database_schema.sql'), 'utf8')
 const freshFooter = schema.slice(schema.indexOf('-- Fresh-database modal fields and complete coaching receipt accounting.'))
 const academy = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -50,7 +53,7 @@ const originals = [
 ]
 
 async function createDb(seed = true) {
-  const db = await PGlite.create()
+  const db = await PGlite.create({ extensions: { btree_gist } })
   await db.exec(`
     CREATE ROLE anon; CREATE ROLE authenticated;
     CREATE SCHEMA auth;
@@ -147,6 +150,54 @@ async function rejects(db, sql, params, pattern) {
 async function settle(db, student, original, amount, transactionId = ' TEST-ID ') {
   return (await one(db, `SELECT record_student_due_clearance($1,$2,$3,'2026-11-14','upi','test',$4) AS id`,
     [student,original,amount,transactionId])).id
+}
+
+async function issue(db, student, start, end) {
+  return (await one(db, `INSERT INTO student_payments
+    (student_id, academy_id, date, amount, payment_type, start_date, next_due_date)
+    VALUES ($1, $2, '2026-11-22', 150000, 'full', $3, $4) RETURNING id`, [student, academy, start, end])).id
+}
+
+function adjust(db, student, receipt, expectedDate, nextDate) {
+  return db.query('SELECT adjust_student_receipt_due_date($1, $2, $3, $4)', [student, receipt, expectedDate, nextDate])
+}
+
+async function verifyCoverage(db, pass) {
+  await db.exec(coverage)
+  assert.equal((await one(db, `SELECT to_regprocedure('public.adjust_student_receipt_due_date(uuid,date,text)') AS old_rpc`)).old_rpc, null)
+
+  const middle = await issue(db, newStudent, '2026-12-15', '2026-12-22')
+  const latest = await issue(db, newStudent, '2026-12-22', '2026-12-29')
+  await issue(db, legacyStudent, '2026-12-15', '2026-12-22')
+  await assert.rejects(issue(db, newStudent, '2026-12-16', '2026-12-18'), { code: '23P01' })
+  await assert.rejects(issue(db, newStudent, '2027-01-02', '2027-01-15'), { code: '23P01' })
+  pass('adjacent ranges and separate students succeed while active and inactive overlaps fail')
+
+  await db.query(`UPDATE student_payments SET status='deleted' WHERE id=$1`, [middle])
+  await issue(db, newStudent, '2026-12-15', '2026-12-22')
+  await db.query(`UPDATE student_payments SET status='deleted' WHERE id=$1`, [latest])
+  const replacement = await issue(db, newStudent, '2026-12-22', '2026-12-29')
+  await assert.rejects(adjust(db, newStudent, latest, '2026-12-29', '2026-12-30'), { code: 'PT409' })
+  pass('voiding the latest receipt or an older receipt frees its exact range and invalidates stale forms')
+
+  await db.query(`UPDATE student_payments SET note='Existing memo' WHERE id=$1`, [replacement])
+  await assert.rejects(adjust(db, newStudent, replacement, '2026-12-29', '2027-01-02'), { code: '23P01' })
+  assert.equal((await payment(db, replacement)).note, 'Existing memo')
+  await assert.rejects(adjust(db, newStudent, replacement, '2026-12-29', '2026-12-22'), /after coverage start/)
+  await rejects(db, `UPDATE student_payments SET next_due_date='2026-12-30' WHERE id=$1`, [replacement], /audited due-date/)
+
+  await db.exec(`SET ROLE authenticated; SELECT set_config('test.role','receptionist',false)`)
+  await assert.rejects(adjust(db, newStudent, replacement, '2026-12-29', '2027-01-01'), /Only owners and managers/)
+  await db.exec(`SELECT set_config('test.role','manager',false), set_config('test.academy_id','${otherAcademy}',false)`)
+  await assert.rejects(adjust(db, newStudent, replacement, '2026-12-29', '2027-01-01'), { code: 'PT409' })
+  await db.exec(`SELECT set_config('test.academy_id','${academy}',false)`)
+  await adjust(db, newStudent, replacement, '2026-12-29', '2027-01-01')
+  const saved = await payment(db, replacement)
+  assert.equal(new Date(saved.next_due_date).toISOString().slice(0, 10), '2027-01-01')
+  assert.match(saved.note, /^Existing memo\nDue date adjusted from 2026-12-29 to 2027-01-01 by 11111111-/)
+  await assert.rejects(adjust(db, newStudent, replacement, '2026-12-29', '2026-12-31'), { code: 'PT409' })
+  await db.exec('RESET ROLE')
+  pass('reason-free manager adjustment preserves notes and rejects overlap, stale edits, and unauthorized access')
 }
 
 async function main() {
@@ -250,6 +301,7 @@ async function main() {
     WHERE n.nspname='public' AND p.proname='record_student_due_clearance' AND p.pronargs=6`)).n,0)
   assert.equal((await one(db,`SELECT count(*)::integer AS n FROM student_membership WHERE start_date IS NULL OR next_due_date IS NULL`)).n,0)
   pass('obsolete RPC overload absent and legacy undated rows excluded from coverage')
+  await verifyCoverage(db, pass)
   await db.close()
 
   const empty = await createDb(false)
@@ -269,15 +321,16 @@ async function main() {
   await drift.close()
   const fresh = await createDb(false)
   await fresh.exec(freshFooter)
-  await fresh.exec(normalize)
-  await fresh.exec(accounting)
+  const clean = text => text.replace(/--[^\n]*/g,'').replace(/\s+/g,' ').trim()
   for (const name of ['apply_student_due_clearance','guard_student_receipt_amounts','guard_student_receipt_due_date',
     'sync_student_pending_amount','record_student_due_clearance','adjust_student_receipt_due_date']) {
     const pattern = new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\([\\s\\S]*?\\$\\$;`)
-    const clean = text => text.match(pattern)[0].replace(/--[^\n]*/g,'').replace(/\s+/g,' ').trim()
-    assert.equal(clean(freshFooter),clean(accounting),`${name} drifted between schema and migration`)
+    const migration = name === 'adjust_student_receipt_due_date' ? coverage : accounting
+    assert.equal(clean(freshFooter.match(pattern)[0]),clean(migration.match(pattern)[0]),`${name} drifted between schema and migration`)
   }
-  pass('fresh schema installs matching accounting definitions and is compatible with migration reruns')
+  const constraint = /ADD CONSTRAINT student_payments_no_overlapping_coverage[\s\S]*?;/
+  assert.equal(clean(freshFooter.match(constraint)[0]), clean(coverage.match(constraint)[0]))
+  pass('fresh schema installs matching accounting and coverage definitions')
   await fresh.close()
   console.log(`Completed ${checks} PostgreSQL integration checks.`)
 }

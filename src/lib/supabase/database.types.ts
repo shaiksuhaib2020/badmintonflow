@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -31,6 +31,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           birthday_wish_enabled?: boolean
@@ -80,6 +81,7 @@ export type Database = {
           updated_at: string
           vendor: string | null
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           amount: number
@@ -125,16 +127,17 @@ export type Database = {
           created_at: string
           date: string
           id: string
-          records: Json
+          records: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           batch_id: string
           created_at?: string
           date: string
           id?: string
-          records?: Json
+          records?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -143,7 +146,7 @@ export type Database = {
           created_at?: string
           date?: string
           id?: string
-          records?: Json
+          records?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -176,6 +179,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           branch_id?: string | null
@@ -228,6 +232,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           address?: string | null
@@ -268,6 +273,7 @@ export type Database = {
           people_checked_in: number
           sessions_after: number | null
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           checked_in_at?: string
@@ -311,6 +317,7 @@ export type Database = {
           membership_id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           created_at?: string
@@ -364,6 +371,7 @@ export type Database = {
           total_sessions: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           address?: string | null
@@ -439,6 +447,7 @@ export type Database = {
           sessions_added: number | null
           status: Database["public"]["Enums"]["court_payment_entry_status"]
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           amount: number
@@ -500,6 +509,7 @@ export type Database = {
           updated_at: string
           validity_days: number | null
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           created_at?: string
@@ -539,18 +549,22 @@ export type Database = {
       custom_expense_categories: {
         Row: {
           academy_id: string
+          archived_at: string | null
           created_at: string
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
+          archived_at?: string | null
           created_at?: string
           id?: string
           name: string
         }
         Update: {
           academy_id?: string
+          archived_at?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -565,10 +579,44 @@ export type Database = {
           },
         ]
       }
+      custom_inventory_categories: {
+        Row: {
+          academy_id: string
+          archived_at: string | null
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          academy_id: string
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          academy_id?: string
+          archived_at?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_inventory_categories_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       enquiries: {
         Row: {
           academy_id: string
           created_at: string
+          enrolled_at: string | null
           guardian_name: string
           id: string
           name: string
@@ -578,9 +626,11 @@ export type Database = {
           trial_date: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           created_at?: string
+          enrolled_at?: string | null
           guardian_name: string
           id?: string
           name: string
@@ -593,6 +643,7 @@ export type Database = {
         Update: {
           academy_id?: string
           created_at?: string
+          enrolled_at?: string | null
           guardian_name?: string
           id?: string
           name?: string
@@ -623,6 +674,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           created_at?: string
@@ -669,6 +721,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           category: string
@@ -716,18 +769,19 @@ export type Database = {
           id: string
           reason: string | null
           recipient_count: number
-          recipients: Json
+          recipients: NonNullable<Json>
           sent_at: string
           template_id: string
           trigger_type: Database["public"]["Enums"]["message_trigger_type"]
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           created_at?: string
           id?: string
           reason?: string | null
           recipient_count?: number
-          recipients?: Json
+          recipients?: NonNullable<Json>
           sent_at?: string
           template_id: string
           trigger_type?: Database["public"]["Enums"]["message_trigger_type"]
@@ -738,7 +792,7 @@ export type Database = {
           id?: string
           reason?: string | null
           recipient_count?: number
-          recipients?: Json
+          recipients?: NonNullable<Json>
           sent_at?: string
           template_id?: string
           trigger_type?: Database["public"]["Enums"]["message_trigger_type"]
@@ -770,6 +824,7 @@ export type Database = {
           unit_price: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           amount: number
@@ -832,6 +887,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           branch_id?: string | null
@@ -892,6 +948,7 @@ export type Database = {
           transaction_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           amount: number
@@ -900,7 +957,7 @@ export type Database = {
           id?: string
           next_due_date?: string | null
           note?: string
-          payment_method: Database["public"]["Enums"]["payment_method"] | null
+          payment_method?: Database["public"]["Enums"]["payment_method"] | null
           payment_type: Database["public"]["Enums"]["payment_type"]
           remaining_amount?: number
           settles_payment_id?: string | null
@@ -963,14 +1020,14 @@ export type Database = {
         Row: {
           academy_id: string
           address: string | null
-          email: string | null
-          enroll_days: Database["public"]["Enums"]["day_of_week"][]
           alternate_phone: string | null
           batch_id: string | null
           created_at: string
           date_of_birth: string | null
           dropout_date: string | null
           dropout_reason: string | null
+          email: string | null
+          enroll_days: Database["public"]["Enums"]["day_of_week"][]
           enrollment_source:
             | Database["public"]["Enums"]["enrollment_source"]
             | null
@@ -985,17 +1042,18 @@ export type Database = {
           status: Database["public"]["Enums"]["student_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           academy_id: string
           address?: string | null
-          email?: string | null
-          enroll_days?: Database["public"]["Enums"]["day_of_week"][]
           alternate_phone?: string | null
           batch_id?: string | null
           created_at?: string
           date_of_birth?: string | null
           dropout_date?: string | null
           dropout_reason?: string | null
+          email?: string | null
+          enroll_days?: Database["public"]["Enums"]["day_of_week"][]
           enrollment_source?:
             | Database["public"]["Enums"]["enrollment_source"]
             | null
@@ -1013,14 +1071,14 @@ export type Database = {
         Update: {
           academy_id?: string
           address?: string | null
-          email?: string | null
-          enroll_days?: Database["public"]["Enums"]["day_of_week"][]
           alternate_phone?: string | null
           batch_id?: string | null
           created_at?: string
           date_of_birth?: string | null
           dropout_date?: string | null
           dropout_reason?: string | null
+          email?: string | null
+          enroll_days?: Database["public"]["Enums"]["day_of_week"][]
           enrollment_source?:
             | Database["public"]["Enums"]["enrollment_source"]
             | null
@@ -1061,6 +1119,7 @@ export type Database = {
           start_date: string | null
           student_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "student_payments_student_id_fkey"
@@ -1073,14 +1132,26 @@ export type Database = {
       }
     }
     Functions: {
-      record_student_due_clearance: {
-        Args: { p_student_id: string; p_receipt_id: string; p_amount: number; p_date: string; p_payment_method: Database["public"]["Enums"]["payment_method"]; p_note?: string; p_transaction_id?: string | null }
+      adjust_student_receipt_due_date: {
+        Args: {
+          p_expected_due_date: string
+          p_next_due_date: string
+          p_receipt_id: string
+          p_student_id: string
+        }
+        Returns: undefined
+      }
+      claim_staff_invitation: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      enroll_student_from_enquiry: {
+        Args: { p_enquiry_id: string; p_student: Json }
         Returns: string
       }
-      claim_staff_invitation: { Args: never; Returns: undefined }
-      get_my_academy_id: { Args: never; Returns: string }
+      get_my_academy_id: { Args: Record<PropertyKey, never>; Returns: string }
       get_my_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["staff_role"]
       }
       record_inventory_sale: {
@@ -1095,6 +1166,18 @@ export type Database = {
           p_payment_method: Database["public"]["Enums"]["payment_method"]
           p_quantity: number
           p_unit_price: number
+        }
+        Returns: string
+      }
+      record_student_due_clearance: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_note?: string
+          p_payment_method: Database["public"]["Enums"]["payment_method"]
+          p_receipt_id: string
+          p_student_id: string
+          p_transaction_id?: string
         }
         Returns: string
       }
