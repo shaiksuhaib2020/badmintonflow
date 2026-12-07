@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Plus, AlertCircle, Check } from 'lucide-react'
+import { X, AlertCircle } from 'lucide-react'
+import CategoryField from '@/components/ui/CategoryField'
+import type { CategoryResult } from '@/lib/categories'
 import type { AccountEntry } from '@/lib/types/accounts'
 import type { PaymentMethod } from '@/lib/types/payments'
 import { EXPENSE_CATEGORIES } from '@/lib/constants/accounts'
@@ -12,7 +14,7 @@ interface ExpenseModalProps {
   customCategories: string[]
   onClose: () => void
   onSave: (entry: AccountEntry) => void
-  onAddCategory: (name: string) => Promise<{ success: boolean; error?: string }>
+  onAddCategory: (name: string) => Promise<CategoryResult>
   isSaving?: boolean
 }
 
@@ -34,19 +36,12 @@ export default function ExpenseModal({
   const isEdit = !!entry
   const title = isEdit ? 'Edit Expense' : 'Add Expense'
 
-  // Dynamic category list (built-in + custom)
-  const [categories, setCategories] = useState<string[]>(() => {
-    const combined = [
-      ...EXPENSE_CATEGORIES,
-      ...customCategories,
-    ]
-    return Array.from(new Set(combined))
-  })
+  const categories = [...EXPENSE_CATEGORIES, ...customCategories]
 
   // Form states
   const [description, setDescription] = useState(entry?.description || '')
   const [date, setDate] = useState(entry?.date || getTodayIST())
-  const [category, setCategory] = useState(entry?.category || categories[0] || 'Miscellaneous')
+  const [category, setCategory] = useState(entry?.category ?? categories[0] ?? 'Miscellaneous')
   const [amount, setAmount] = useState(entry?.amount ? entry.amount.toString() : '')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | undefined>(
     entry?.paymentMethod
@@ -54,48 +49,6 @@ export default function ExpenseModal({
   const [vendor, setVendor] = useState(entry?.vendor || '')
   const [notes, setNotes] = useState(entry?.notes || '')
   const [error, setError] = useState<string | null>(null)
-
-  // Inline custom category creation state
-  const [showAddCategory, setShowAddCategory] = useState(false)
-  const [newCategoryName, setNewCategoryName] = useState('')
-  const [categoryError, setCategoryError] = useState<string | null>(null)
-  const [savingCategory, setSavingCategory] = useState(false)
-
-  const handleSaveCustomCategory = async () => {
-    if (savingCategory) return
-    const trimmed = newCategoryName.trim()
-    if (!trimmed) {
-      setCategoryError('Category name cannot be empty')
-      return
-    }
-
-    const isDuplicate = categories.some(
-      c => c.toLowerCase() === trimmed.toLowerCase()
-    )
-    if (isDuplicate) {
-      setCategoryError('Category already exists')
-      return
-    }
-
-    setSavingCategory(true)
-    try {
-      const res = await onAddCategory(trimmed)
-      if (!res.success) {
-        setCategoryError(res.error || 'Could not add category')
-        return
-      }
-
-      setCategories(prev => [...prev, trimmed])
-      setCategory(trimmed)
-      setNewCategoryName('')
-      setCategoryError(null)
-      setShowAddCategory(false)
-    } catch (err: unknown) {
-      setCategoryError(err instanceof Error ? err.message : 'Could not add category')
-    } finally {
-      setSavingCategory(false)
-    }
-  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -197,75 +150,8 @@ export default function ExpenseModal({
             </div>
           </div>
 
-          {/* Category & Add New Category */}
-          <div>
-            <label className="text-xs font-medium text-so-muted uppercase tracking-wide block mb-1.5">
-              Category <span className="text-so-red">*</span>
-            </label>
-            <select
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-              className="w-full bg-so-surface text-sm text-so-text px-3 py-2.5 border border-so-border rounded-lg focus:outline-none focus:ring-1 focus:ring-so-accent focus:border-so-accent transition-colors cursor-pointer"
-            >
-              {categories.map(c => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-
-            {/* Compact Add New Category Option */}
-            {!showAddCategory ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAddCategory(true)
-                  setCategoryError(null)
-                }}
-                className="mt-1.5 text-xs text-so-accent font-semibold hover:text-so-accent-hover inline-flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add New Category
-              </button>
-            ) : (
-              <div className="mt-2 p-2.5 bg-so-surface border border-so-border rounded-lg space-y-2 animate-in fade-in duration-150">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newCategoryName}
-                    onChange={e => {
-                      setNewCategoryName(e.target.value)
-                      if (categoryError) setCategoryError(null)
-                    }}
-                    placeholder="New category name"
-                    className="flex-1 bg-white text-xs text-so-text placeholder:text-so-grey px-2.5 py-1.5 border border-so-border rounded-md focus:outline-none focus:border-so-accent"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    disabled={savingCategory}
-                    onClick={handleSaveCustomCategory}
-                    className="px-2.5 py-1.5 bg-so-accent text-white text-xs font-semibold rounded-md hover:bg-so-accent-hover transition-colors flex items-center gap-1 disabled:opacity-50"
-                  >
-                    <Check className="w-3 h-3" /> Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddCategory(false)
-                      setNewCategoryName('')
-                      setCategoryError(null)
-                    }}
-                    className="px-2 py-1.5 border border-so-border text-so-muted text-xs rounded-md hover:text-so-text transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-                {categoryError && (
-                  <p className="text-so-red text-[11px] font-medium">{categoryError}</p>
-                )}
-              </div>
-            )}
-          </div>
+          <CategoryField categories={categories} value={category} historicalName={entry?.category}
+            onChange={setCategory} onCreate={onAddCategory} disabled={isSaving} />
 
           {/* Payment Method (Optional) */}
           <div>

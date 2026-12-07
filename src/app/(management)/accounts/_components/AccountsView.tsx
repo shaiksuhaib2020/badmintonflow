@@ -26,6 +26,9 @@ type AccountModule = 'expense' | SaleType
 type PeriodSelection = { mode: PeriodMode; anchor: string }
 
 interface Props {
+  initialTab?: 'expense' | 'income'
+  initialIncomeTab?: SaleType
+  initialPeriod?: PeriodSelection
   initialExpenses: AccountEntry[]
   initialCustomCategories: string[]
   initialSales: SaleEntry[]
@@ -33,6 +36,9 @@ interface Props {
 }
 
 export default function AccountsView({
+  initialTab = 'expense',
+  initialIncomeTab = 'inventory',
+  initialPeriod,
   initialExpenses,
   initialCustomCategories,
   initialSales,
@@ -40,11 +46,12 @@ export default function AccountsView({
 }: Props) {
   const router = useRouter()
 
-  const [activeTab, setActiveTab] = useState<'expense' | 'income'>('expense')
-  const [incomeTab, setIncomeTab] = useState<'inventory' | 'quick'>('inventory')
+  const [activeTab, setActiveTab] = useState<'expense' | 'income'>(initialTab)
+  const [incomeTab, setIncomeTab] = useState<SaleType>(initialIncomeTab)
   const incomeTabsRef = useRef<HTMLDivElement>(null)
   const [today, setToday] = useState(getTodayIST)
-  const [selections, setSelections] = useState<Partial<Record<AccountModule, PeriodSelection>>>({})
+  const [selections, setSelections] = useState<Partial<Record<AccountModule, PeriodSelection>>>(() =>
+    initialTab === 'income' ? { inventory: initialPeriod, quick: initialPeriod } : { expense: initialPeriod })
 
   const periodFor = (module: AccountModule) => getPeriod(selections[module]?.mode ?? 'month', selections[module]?.anchor, today)
   const selectPeriod = (module: AccountModule, mode: PeriodMode, anchor: string) => {
@@ -65,9 +72,6 @@ export default function AccountsView({
   const [deletingExpenseId, setDeletingExpenseId] = useState<string | null>(null)
   const [viewingExpense, setViewingExpense] = useState<AccountEntry | null>(null)
   const [expMenuOpenId, setExpMenuOpenId] = useState<string | null>(null)
-
-  const [createdCategories, setCreatedCategories] = useState<string[]>([])
-  const localCustomCategories = [...new Set([...initialCustomCategories, ...createdCategories])].sort()
 
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -150,18 +154,6 @@ export default function AccountsView({
     setDeletingExpenseId(null)
     setToast({ message: 'Expense deleted successfully', type: 'success' })
     router.refresh()
-  }
-
-  const handleCategoryCreated = async (name: string) => {
-    const result = await createCustomCategory(name)
-    if ('error' in result) {
-      setToast({ message: result.error, type: 'error' })
-      return { success: false, error: result.error }
-    }
-
-    // Optimistically add to local list so modal sees it immediately
-    setCreatedCategories(prev => [...prev, name])
-    return { success: true }
   }
 
   const formatMethod = (method?: string) => {
@@ -401,8 +393,8 @@ export default function AccountsView({
       {showExpenseModal && (
         <ExpenseModal
           entry={editingExpense}
-          customCategories={localCustomCategories}
-          onAddCategory={handleCategoryCreated}
+          customCategories={initialCustomCategories}
+          onAddCategory={createCustomCategory}
           onClose={() => {
             setShowExpenseModal(false)
             setEditingExpense(null)

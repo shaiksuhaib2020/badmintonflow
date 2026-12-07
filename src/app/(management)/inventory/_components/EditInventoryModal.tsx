@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { X, Smile, Loader2 } from 'lucide-react'
 import type { InventoryItem } from '@/lib/types/inventory'
+import CategoryField from '@/components/ui/CategoryField'
 import EmojiPicker from 'emoji-picker-react'
 
 interface EditInventoryModalProps {
@@ -130,16 +131,7 @@ export default function EditInventoryModal({ item, categories, onClose, onSave, 
                 )}
               </div>
             </div>
-            <div>
-              <label className="block text-xs text-so-muted uppercase tracking-wider mb-1.5">Category</label>
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full bg-white border border-so-border rounded-lg px-3 py-2 text-sm text-so-text appearance-none focus:outline-none focus:border-so-accent"
-              >
-                {(categories || []).map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
+            <CategoryField categories={categories ?? []} value={category} historicalName={item.category} onChange={setCategory} disabled={saving} />
             
             <div className="relative" ref={emojiPickerRef}>
               <label className="block text-xs font-medium text-so-muted mb-1.5 uppercase tracking-wider">Icon Emoji</label>

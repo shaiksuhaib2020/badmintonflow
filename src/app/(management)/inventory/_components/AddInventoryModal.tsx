@@ -1,21 +1,23 @@
 import { useState, useRef, useEffect } from 'react'
-import { X, ChevronDown, Smile, Loader2 } from 'lucide-react'
+import { X, Smile, Loader2 } from 'lucide-react'
+import CategoryField from '@/components/ui/CategoryField'
+import type { CategoryResult } from '@/lib/categories'
 import type { InventoryItem } from '@/lib/types/inventory'
 import EmojiPicker from 'emoji-picker-react'
 
 interface AddInventoryModalProps {
   categories: string[]
   onClose: () => void
-  onSave: (item: Omit<InventoryItem, 'id'>, newCategory?: string) => void
+  onSave: (item: Omit<InventoryItem, 'id'>) => void
+  onAddCategory: (name: string) => Promise<CategoryResult>
   saving?: boolean
 }
 
-export default function AddInventoryModal({ categories, onClose, onSave, saving }: AddInventoryModalProps) {
+export default function AddInventoryModal({ categories, onClose, onSave, onAddCategory, saving }: AddInventoryModalProps) {
   const [sku, setSku] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState(categories[0] || '')
-  const [newCategory, setNewCategory] = useState('')
   const [icon, setIcon] = useState('')
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const emojiPickerRef = useRef<HTMLDivElement>(null)
@@ -45,7 +47,7 @@ export default function AddInventoryModal({ categories, onClose, onSave, saving 
     const trimmedSku = sku.trim()
     if (!trimmedSku) { setError('SKU is required.'); return }
     if (!name.trim()) { setError('Item name is required.'); return }
-    if (category === 'create_new' && !newCategory.trim()) { setError('New category name is required.'); return }
+    if (!category) { setError('Category is required.'); return }
     if (!quantity || Number(quantity) < 0) { setError('Enter a valid quantity.'); return }
     if (!price || Number(price) <= 0) { setError('Enter a valid purchase price.'); return }
     if (!sellingPrice || Number(sellingPrice) <= 0) { setError('Enter a valid selling price.'); return }
@@ -53,25 +55,24 @@ export default function AddInventoryModal({ categories, onClose, onSave, saving 
     setError('')
     
     const finalUnit = unitMode === 'custom' ? (unitCustom.trim() || 'piece') : unit
-    const finalCategory = category === 'create_new' ? newCategory.trim() : category
     
     onSave({
       sku: sku.trim(),
       name: name.trim(),
-      category: finalCategory,
+      category,
       description: description.trim(),
       unit: finalUnit,
       quantity: Number(quantity),
       price: Number(price),
       sellingPrice: Number(sellingPrice),
       icon: icon.trim() || undefined
-    }, category === 'create_new' ? newCategory.trim() : undefined)
+    })
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-2xl rounded-2xl bg-so-card flex flex-col shadow-2xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl bg-so-card shadow-2xl">
         <div className="flex items-center justify-between p-5 border-b border-so-border">
           <h2 className="font-semibold text-so-text">Add New Item</h2>
           <button onClick={onClose}>
@@ -79,7 +80,7 @@ export default function AddInventoryModal({ categories, onClose, onSave, saving 
           </button>
         </div>
         
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-5">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             <div className="col-span-2 md:col-span-1">
               <label className="block text-xs text-so-muted uppercase tracking-wider mb-1.5">SKU *</label>
@@ -103,24 +104,7 @@ export default function AddInventoryModal({ categories, onClose, onSave, saving 
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-so-muted mb-1.5 uppercase tracking-wider">Category</label>
-              <div className="relative">
-                <select value={category} onChange={e => setCategory(e.target.value)}
-                  className="w-full pl-3 pr-8 py-2 bg-white border border-so-border rounded-lg text-sm appearance-none focus:outline-none focus:border-so-accent">
-                  {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                  <option value="create_new">+ Create New Category</option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-so-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            </div>
-            {category === 'create_new' && (
-              <div>
-                <label className="block text-xs font-medium text-so-muted mb-1.5 uppercase tracking-wider">New Category Name *</label>
-                <input type="text" value={newCategory} onChange={e => setNewCategory(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-so-border rounded-lg text-sm focus:outline-none focus:border-so-accent" />
-              </div>
-            )}
+            <CategoryField categories={categories} value={category} onChange={setCategory} onCreate={onAddCategory} disabled={saving} />
             
             <div className="relative" ref={emojiPickerRef}>
               <label className="block text-xs font-medium text-so-muted mb-1.5 uppercase tracking-wider">Icon Emoji (Optional)</label>

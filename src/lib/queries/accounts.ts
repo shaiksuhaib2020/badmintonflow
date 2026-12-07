@@ -4,6 +4,7 @@ import { getServerSession } from '@/lib/supabase/auth-context'
 import type { Database } from '@/lib/supabase/database.types'
 import type { AccountEntry } from '@/lib/types/accounts'
 import { readAllPages } from './read-all-pages'
+import { getCustomCategoryNames } from './categories'
 
 function toAccountEntry(row: Database['public']['Tables']['account_entries']['Row']): AccountEntry {
   return {
@@ -35,19 +36,5 @@ export async function getExpenses(): Promise<AccountEntry[]> {
 }
 
 export async function getCustomExpenseCategories(): Promise<string[]> {
-  const { supabase, academyId } = await getServerSession()
-
-  const { data, error } = await supabase
-    .from('custom_expense_categories')
-    .select('id, name')
-    .eq('academy_id', academyId)
-    .order('name', { ascending: true })
-
-  if (error) {
-    // If the table is empty or error occurs, fallback gracefully
-    console.error('Error fetching custom expense categories:', error.message)
-    return []
-  }
-
-  return (data ?? []).map(row => row.name)
+  return getCustomCategoryNames('expense')
 }

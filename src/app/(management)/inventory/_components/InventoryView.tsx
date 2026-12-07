@@ -4,8 +4,9 @@ import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import type { InventoryItem } from '@/lib/types/inventory'
 import { BUILTIN_INVENTORY_CATEGORIES } from '@/lib/constants/inventory'
+import { createManagedCategory } from '@/app/(management)/settings/actions'
 import {
-  Plus, Trash2, Pencil, Search, ChevronDown, Check, Package, X,
+  Plus, Search, ChevronDown, Package,
   AlertCircle, AlertTriangle, CheckCircle2, MoreVertical, Filter, ArrowUpDown,
 } from 'lucide-react'
 import EditInventoryModal from '@/app/(management)/inventory/_components/EditInventoryModal'
@@ -19,9 +20,10 @@ import {
 
 interface Props {
   initialItems: InventoryItem[]
+  customCategories: string[]
 }
 
-export default function InventoryView({ initialItems }: Props) {
+export default function InventoryView({ initialItems, customCategories }: Props) {
   const router = useRouter()
 
   // UI interaction states
@@ -34,7 +36,7 @@ export default function InventoryView({ initialItems }: Props) {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
   // Filters & sorting
-  const [invCategoryFilter, setInvCategoryFilter] = useState<string>('all')
+  const [invCategoryFilter, setInvCategoryFilter] = useState<string | null>(null)
   const [invSort, setInvSort] = useState<string>('name-asc')
   const [invSearchQuery, setInvSearchQuery] = useState('')
 
@@ -57,11 +59,8 @@ export default function InventoryView({ initialItems }: Props) {
     return () => document.removeEventListener('click', handleClickOutside)
   }, [])
 
-  const allInvCategories = useMemo(() => {
-    const set = new Set<string>(BUILTIN_INVENTORY_CATEGORIES)
-    initialItems.forEach(i => set.add(i.category))
-    return Array.from(set)
-  }, [initialItems])
+  const itemCategories = [...new Set([...BUILTIN_INVENTORY_CATEGORIES, ...customCategories])]
+  const allInvCategories = [...new Set([...itemCategories, ...initialItems.map(item => item.category)])]
 
   // Summary Metrics
   const totalItemsCount = initialItems.length
@@ -72,7 +71,7 @@ export default function InventoryView({ initialItems }: Props) {
   // Filtered & sorted items
   const displayedItems = useMemo(() => {
     let items = [...initialItems]
-    if (invCategoryFilter !== 'all') {
+    if (invCategoryFilter !== null) {
       items = items.filter(i => i.category === invCategoryFilter)
     }
     if (invSearchQuery.trim()) {
@@ -251,12 +250,12 @@ export default function InventoryView({ initialItems }: Props) {
           <div className="relative">
             <Filter className="w-4 h-4 text-so-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
-              value={invCategoryFilter}
-              onChange={(e) => setInvCategoryFilter(e.target.value)}
+              value={invCategoryFilter === null ? '' : `category:${invCategoryFilter}`}
+              onChange={(e) => setInvCategoryFilter(e.target.value ? e.target.value.slice('category:'.length) : null)}
               className="pl-9 pr-8 py-2 bg-white border border-so-border rounded-lg text-sm text-so-text focus:outline-none focus:border-so-accent shadow-sm cursor-pointer appearance-none"
             >
-              <option value="all">All Categories</option>
-              {allInvCategories.map(c => <option key={c} value={c}>{c}</option>)}
+              <option value="">All Categories</option>
+              {allInvCategories.map(c => <option key={c} value={`category:${c}`}>{c || 'Uncategorized'}</option>)}
             </select>
             <ChevronDown className="w-4 h-4 text-so-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -281,7 +280,8 @@ export default function InventoryView({ initialItems }: Props) {
 
       {showAddModal && (
         <AddInventoryModal
-          categories={allInvCategories}
+          categories={itemCategories}
+          onAddCategory={name => createManagedCategory('inventory', name)}
           onClose={() => setShowAddModal(false)}
           onSave={handleSaveItem}
           saving={saving}
@@ -405,7 +405,7 @@ export default function InventoryView({ initialItems }: Props) {
       {editingItem && (
         <EditInventoryModal
           item={editingItem}
-          categories={allInvCategories}
+          categories={itemCategories}
           onClose={() => setEditingItem(null)}
           onSave={handleSaveItem}
           saving={saving}

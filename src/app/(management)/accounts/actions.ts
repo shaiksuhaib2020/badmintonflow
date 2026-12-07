@@ -2,6 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { getServerSession } from '@/lib/supabase/auth-context'
+import { isCategoryAvailable } from '@/lib/queries/categories'
+import { createManagedCategory } from '@/app/(management)/settings/actions'
 import type { AccountEntry, SaleEntry, SaleType } from '@/lib/types/accounts'
 
 export type ActionResult<T = undefined> =
@@ -14,7 +16,9 @@ export async function createExpense(
   data: Omit<AccountEntry, 'id'>
 ): Promise<{ success: true } | { error: string }> {
   try {
-    const { supabase, academyId } = await getServerSession()
+    const session = await getServerSession()
+    const { supabase, academyId } = session
+    if (!await isCategoryAvailable(session, 'expense', data.category)) return { error: 'Choose an active expense category.' }
 
     const { error } = await supabase.from('account_entries').insert({
       entry_type: 'expense',
@@ -33,9 +37,10 @@ export async function createExpense(
     }
 
     revalidatePath('/accounts')
+    revalidatePath('/dashboard')
     return { success: true }
-  } catch (err: any) {
-    return { error: err.message || 'Failed to create expense' }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to create expense' }
   }
 }
 
@@ -44,13 +49,15 @@ export async function updateExpense(
   data: Omit<AccountEntry, 'id'>
 ): Promise<{ success: true } | { error: string }> {
   try {
-    const { supabase, academyId } = await getServerSession()
+    const session = await getServerSession()
+    const { supabase, academyId } = session
+    const canAssignCategory = await isCategoryAvailable(session, 'expense', data.category)
 
-    const { error } = await supabase
+    const query = supabase
       .from('account_entries')
       .update({
         date: data.date,
-        category: data.category,
+        ...(canAssignCategory && { category: data.category }),
         description: data.description,
         amount: Math.round(data.amount * 100),
         payment_method: data.paymentMethod ?? null,
@@ -59,15 +66,20 @@ export async function updateExpense(
       })
       .eq('id', id)
       .eq('academy_id', academyId)
+      .eq('entry_type', 'expense')
 
+    if (!canAssignCategory) query.eq('category', data.category)
+    const { data: saved, error } = await query.select('id').maybeSingle()
     if (error) {
       return { error: error.message }
     }
+    if (!saved) return { error: 'The expense or category is no longer available. Refresh and try again.' }
 
     revalidatePath('/accounts')
+    revalidatePath('/dashboard')
     return { success: true }
-  } catch (err: any) {
-    return { error: err.message || 'Failed to update expense' }
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : 'Failed to update expense' }
   }
 }
 
@@ -88,38 +100,15 @@ export async function deleteExpense(
     }
 
     revalidatePath('/accounts')
+    revalidatePath('/dashboard')
     return { success: true }
   } catch (err: any) {
     return { error: err.message || 'Failed to delete expense' }
   }
 }
 
-export async function createCustomCategory(
-  name: string
-): Promise<{ success: true; name: string } | { error: string }> {
-  try {
-    const { supabase, academyId } = await getServerSession()
-    const trimmed = name.trim()
-
-    const { error } = await supabase
-      .from('custom_expense_categories')
-      .insert({
-        academy_id: academyId,
-        name: trimmed,
-      })
-
-    if (error) {
-      if (error.code === '23505' || error.message?.toLowerCase().includes('duplicate') || error.message?.toLowerCase().includes('unique')) {
-        return { error: 'Category already exists' }
-      }
-      return { error: error.message }
-    }
-
-    revalidatePath('/accounts')
-    return { success: true, name: trimmed }
-  } catch (err: any) {
-    return { error: err.message || 'Failed to create category' }
-  }
+export async function createCustomCategory(name: string) {
+  return createManagedCategory('expense', name)
 }
 
 // ── Sale Actions ────────────────────────────────────────────────────────────
