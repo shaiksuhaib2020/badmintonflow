@@ -130,7 +130,7 @@ Prepare monetary `displayValue` with `formatCurrency()`; keep labels, counts, an
 ```
 Use semantic series tokens `so-accent`, `so-emerald`, `so-yellow`, and `so-red`; other series may use the categorical tokens in §1. Supply a visible text summary and §9 empty state when there is no data.
 
-Progress primitive from dashboard AttendanceAlertsCard: `<progress max={100} value={rate} aria-label={label} className="w-full h-2 accent-so-accent" />`. Show the value/counts in text. Semantic progress colors are `accent-so-emerald`, `accent-so-yellow`, and `accent-so-red`; thresholds belong to the feature. Do not use inline widths.
+Progress primitive: `<progress max={100} value={rate} aria-label={label} className="w-full h-2 accent-so-accent" />`. Show the value/counts in text. Semantic progress colors are `accent-so-emerald`, `accent-so-yellow`, and `accent-so-red`; thresholds belong to the feature. Do not use inline widths.
 
 ## 4. Buttons and form controls
 

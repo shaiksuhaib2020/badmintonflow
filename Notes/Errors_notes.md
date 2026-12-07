@@ -181,14 +181,17 @@ Please review this plan. Once you give the go-ahead, I will implement it across 
 
 
 
-## Mismatches Caught by TypeScript
-
-Running npx tsc --noEmit immediately detected 5 places in the codebase where existing actions still reference old columns:
-
-src/app/(management)/students/actions.ts (Lines 101, 144, 259, 299):
-Code is still attempting to pass months_covered: 1 to student_payments.insert(), but months_covered has been removed from the database schema.
-src/app/(management)/accounts/actions.ts (Line 144):
-p_notes was passed as null, but the RPC function expects string | undefined
-
 ## Cron_Job evaluation(how the due soon or over due are reflected)
  Its working but how waht the approach have been used, and should we need to use cron_jobs is it neccessary to use
+
+
+ ## **when i convert to text and try to save it shows the error messege why the hell** Failed to run sql query: ERROR: 42883: operator does not exist: text >= numeric HINT: No operator matches the given name and argument types. You might need to add explicit type casts.
+
+
+## Fix the errors before running the inventory_reverse function sql file.
+
+ **No. The latest migration does neither.** `reverse_inventory_sale()` checks the caller’s academy and role, locks the sale row, and adds the sold quantity back to inventory. It leaves the sale row unchanged and records no stock restoration. The lock makes simultaneous calls take turns, but a second call can still restore the same quantity again. [Reversal function](<D:/DEVELOPMENT/SOFTWARES/SPORTS/Pro Badminton/supabase/migrations/20261205000001_inventory_sale_permissions.sql:63>)
+
+This can happen during ordinary use. Suppose a sale was for **3 rackets**. Deleting it restores 3 rackets in one request, then deletes the sale in a separate request. If deletion fails, the sale still exists. Retrying can restore another 3, leaving inventory **3 rackets too high**. Editing has the same problem because stock is restored before the replacement quantity is validated. [Edit flow](<D:/DEVELOPMENT/SOFTWARES/SPORTS/Pro Badminton/src/app/(management)/accounts/actions.ts:190>) · [Delete flow](<D:/DEVELOPMENT/SOFTWARES/SPORTS/Pro Badminton/src/app/(management)/accounts/actions.ts:284>)
+
+**I would fix edits and cancellations separately.** A cancellation should restore stock and mark the sale reversed in one database transaction. Retrying an already reversed sale should leave stock unchanged. An edit should adjust stock and update the still-active sale in one transaction, so a failed edit leaves both exactly as they were. Adding a `reversed_at` flag to the current shared function alone would incorrectly mark an edited sale as cancelled.

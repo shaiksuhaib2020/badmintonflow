@@ -10,7 +10,7 @@
 | Route | Route Group | Render Type | Data Source | Auth Guard | Notes |
 |---|---|---|---|---|---|
 | `/login` | `(auth)` | Client Component | Supabase Auth | Public | Email/password login via browser client |
-| `/dashboard` | `(management)` | Server to Client | Supabase + isolated Demo accounts card | Layout Guard | Day/Week/Month activity, receipts, fee and attendance alerts, current inventory |
+| `/dashboard` | `(management)` | Server to Client | Supabase | Layout Guard | Daily Report, Week/Month Overview, current dues and inventory |
 | `/students` | `(management)` | Server → Client | ✅ Supabase | Layout Guard | Shared coaching directory: Active, Inactive and Dropout; Court Memberships has a separate route |
 | `/students/[id]` | `(management)` | Server → Client | ✅ Supabase | Layout Guard | Profile tabs: Details, Transactions (voidable), Attendance |
 | `/batches` | `(management)` | Server → Client | ✅ Supabase | Layout Guard | Batch cards, active schedule, student counts |
@@ -21,7 +21,7 @@
 | `/court-memberships` | `(management)` | Client Component | ⚠ Mock | Layout Guard | Membership directory, enrollment and check-in; controlled by mock settings |
 | `/court-memberships/[id]` | `(management)` | Client Component | ⚠ Mock | Layout Guard | Membership profile, session balance and check-in history |
 | `/transactions` | `(management)` | Server → Client | Coaching: Supabase; Court: Mock | Layout Guard | Coaching uses `src/components/transactions/`; route wrapper owns Coaching/Court switch |
-| `/reports` | `(management)` | Server to Client | Fees: Supabase; Students and Attendance: mock | Layout Guard | Fees shares one Week/Month and batch filter across four cards and export |
+| `/reports` | `(management)` | Server to Client | Supabase | Layout Guard and per-report roles | Students uses a 3M/6M event window and an independent current snapshot |
 | `/communications` | `(management)` | Client Component | ⚠ Mock + Stub | Layout Guard | Template gallery, message logs, WhatsApp API stub |
 | `/settings` | `(management)` | Server → Client | ⚠ In-memory mock records | Layout Guard | Server page renders academy/staff/communications/events sections without fetching business records; permissions are a static display reference |
 
@@ -94,10 +94,10 @@ Verify the actual page-to-query/action flow when classifying a feature. Merely h
 | **Inventory** | `/inventory` | Supabase `inventory_items` | ✅ Fully Migrated |
 | **Accounts & Sales** | `/accounts` | Supabase `account_entries` (expenses), `sales`, `custom_expense_categories` | ✅ Feature data migrated |
 | **Settings** | `/settings` | In-memory `mockSettings`, `mockStaffMembers`, `mockEvents`; static permission matrix | ⚠ Persistence migration pending; `queries/settings.ts` only re-exports batch queries |
-| **Dashboard** | `/dashboard` | Academy-scoped students, receipts, batches, attendance, enquiries and inventory | Live feature data; monthly accounts summary remains explicitly Demo |
+| **Dashboard** | `/dashboard` | Academy-scoped students, receipts, batches, attendance, enquiries, sales, expenses and inventory | Independent daily and overview date filters |
 | **Court Memberships** | `/court-memberships`, `/court-memberships/[id]` | `mockCourtMemberships`, `mockCourtPlans`, `mockSettings` | ⚠ Pending Migration |
 | **Fee Transactions** | `/transactions` | Coaching: Supabase `student_payments` and `student_membership`; Court: mock memberships | 🟡 Coaching wired; Court pending migration |
-| **Reports** | `/reports` | Fees: `student_payments`, `students`, `batches`; Students/Attendance: `mockStudents`, `mockAttendance`, `mockBatches` | Fees migrated; Students and Attendance pending |
+| **Reports** | `/reports` | Live Fees, Accounts, Students, and Attendance reads | Students history uses original enrollment and retained dropout dates. The current snapshot uses student profiles, attendance records, and receipt balances. |
 | **Communications** | `/communications` | `mockMessageLogs` + `/api/whatsapp/send` stub | ⚠ Pending Migration |
 
 Sidebar/TopBar still use mock settings/branches. `AccountEntryModal.tsx` and `settings/_components/BranchesSection.tsx` are legacy components outside the current management-page import graph; their demo branches are not counted as live feature behavior.
@@ -187,8 +187,8 @@ Current roster and structural checkpoint details: `Documentation_reports/Phase_1
 
 ### Live dashboard
 
-`dashboard/page.tsx` is an async Server Component. `src/lib/queries/dashboard.ts` authenticates and scopes every paginated query by academy ID. Pure period/metric logic lives in `src/lib/dashboard/`; card DTOs live in `src/lib/types/dashboard.ts`. The only interactive filter is `_components/PeriodNavigation.tsx`; substantial card sections have separate modules.
+`dashboard/page.tsx` is an async Server Component. `src/lib/queries/dashboard.ts` scopes paginated reads by academy and applies role access before querying financial or attendance records. Pure calculations live in `src/lib/dashboard/` and cards have separate modules. `DashboardSections.tsx` manages the day stepper and Week/Month controls.
 
-Day/Week/Month periods use IST and Monday-based weeks. Historical dues/overdue snapshots are unavailable, not inferred from current balances. Paid Students shows one row per non-voided receipt, including clearances. Fee Alerts use current original-receipt balances due in the period, include inactive/dropout balances, and separate non-debt renewal reminders; they are hidden for past periods. Attendance rates count explicit marks, retain recorded hidden/transferred students, and use 60% / three sessions for weekly/monthly flags. Today-only scheduled-batch prompts compare marks against the active roster. Batch Revenue is removed. Low Stock is current inventory. Only DemoMonthlySummaryCard may import mock data.
+The Daily Report defaults to today in IST. The Week/Month Overview uses Monday-based weeks and excludes future dates from totals. Fee balances and stock are current snapshots. The financial feeds link to Transactions and Accounts with the selected dates. Daily attendance opens the selected date in the relevant batch, and period attendance opens the matrix.
 
-Relevant student, batch, attendance, enquiry, inventory and inventory-sale writes invalidate `/dashboard`. Verification and limitations: `Documentation_reports/Dashboard_Live_Refinement_Report.md`; local command: `node scripts/verify-dashboard.mjs`.
+Relevant student, batch, attendance, enquiry, inventory, expense and sale writes invalidate `/dashboard`. Verify locally with `node scripts/verify-dashboard.mjs`.

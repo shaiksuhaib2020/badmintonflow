@@ -129,3 +129,9 @@ For Day mode this layer is replaced by a simple absent list — students marked 
 
 Remove the batch revenue card 
 uild Activity strip — rename, add Inactive Students, wire attendance prompt rule |
+
+
+
+Got it — my fault for over-specifying stale logic. Here is the corrected, general version.
+
+---

@@ -99,7 +99,7 @@ Page Request
 - Legitimate built-in categories and the permission display matrix live under `src/lib/constants/`. The matrix is a UI reference; authorization still depends on server checks and database RLS. Pure court label/count helpers live in `src/lib/court-utils.ts`.
 - `src/lib/mock-data.ts` contains sample records and in-memory demo state only. Migrated business modules must not import it. ESLint enforces that restriction; all query modules import `server-only` to prevent accidental client use.
 - Supabase Auth is also used in the browser for Login and Sidebar sign-out. Business-record reads/writes retain the server boundary described above.
-- Settings currently persists academy/staff/event/communication edits only in memory. Reports, Court Memberships, Communications and shell feature/branch settings also retain explicit demo dependencies. The dashboard reads live Supabase business data, with an isolated monthly accounts Demo card. An async page or an unused query helper does not establish migration. The current per-route inventory is in `BW_Structure_2.md`.
+- Settings currently persists academy/staff/event/communication edits only in memory. Court Memberships, Communications and shell feature/branch settings retain explicit demo dependencies. The dashboard reads live Supabase records for its daily, period, and current-state cards. The per-route inventory is in `BW_Structure_2.md`.
 - Empty database results stay empty. StudentList does not substitute sample batches; ExpenseModal requires custom categories plus a persistence callback and updates its list only after successful persistence.
 
 ---
@@ -235,7 +235,7 @@ Do NOT write custom formatting, date math, or enum conversions. Import and use t
 | **Multi-Branch Module** | Scaling feature | Database schema supports `branch_id`; UI switcher activated post-v1 launch. |
 | **Offline Mode** | Network tolerance | Not supported in v1; application requires active internet connection. |
 | **WhatsApp Notifications** | Automated messaging | `/api/whatsapp/send` is an active stub; production integration planned post-launch. |
-| **Reports Migration** | Supabase migration | Fees uses live coaching receipts. Students and Attendance still consume mock seed arrays. Dashboard feature cards are live; its accounts summary remains explicitly Demo. |
+| **Reports Migration** | Supabase migration | Fees, Accounts, Students, Attendance and dashboard cards use live Supabase reads. |
 | **Settings, Court, Communications and shell settings** | Persistence migration | Business records/feature flags remain in memory; each requires separate migration work. |
 
 ### 5.2 supplement: enrollment and receipt fields (2026-11-13)
@@ -298,8 +298,8 @@ Student/payment mutations invalidate /batches and the /batches/[id] page pattern
 
 ### Dashboard reporting boundaries
 
-The dashboard is read-only: receipt balances and membership coverage are read from persisted rows; reporting never changes accounting. Collected counts non-voided receipt amounts, including clearance receipts exactly once. Money sums use integer paise arithmetic before formatting rupees. Pending Dues is the current remaining balance on original receipts whose coverage due date is in the selected period, across all student statuses. Renewal reminders never manufacture debt from the fee reference. Undated legacy balances are disclosed separately.
+The dashboard reads persisted records. Total inflow adds non-voided coaching receipts and sales, including each fee clearance once. Net cashflow subtracts recorded expenses. Amounts are summed in integer paise before formatting.
 
-Exact historical overdue/balance and inactive-status snapshots cannot be reconstructed from current rows. Past periods show Unavailable for dues/overdue and hide Fee Alerts. Active Members and Inactive Students are labeled current snapshots. Enrollment activity uses original joining dates; dropout activity uses retained dropout dates, which re-enrollment clears. The UI states these limitations.
+The Daily Report counts enrolments by original joining date and enquiries by creation date in IST. Fee alerts show current original-receipt balances across all student statuses, including older and undated balances. Renewal reminders use the active student's fee on file and coverage expiry. Due Soon includes today and the next three days in IST. Dashboard stock alerts treat 0–2 units as critical and 3–6 units as low.
 
-Attendance rates use explicitly marked student-sessions in the selected period; no mark is not an absence. Historical inactive/dropout/transferred marks are retained in reporting. Student alerts are evaluated per recorded batch, with a three-session minimum and 60% threshold; daily alerts list absences. There is no stored attendance threshold setting, so these explicit defaults retain the existing policy. Empty or insufficient data is distinguished from good attendance.
+Attendance rates and stacks use explicit present and absent marks, including historical marks retained after batch transfers or status changes. The Attendance Insights card shows daily counts and per-batch breakdowns. Month mode lets the user select calendar blocks of days 1–7, 8–14, 15–21, 22–28, and any remaining days. The daily view uses the current batch schedule only for today. Past days show recorded attendance.
