@@ -11,6 +11,10 @@ export function formatCurrency(amount: number, { fractionDigits = 0 } = {}): str
   }).format(amount)
 }
 
+export function formatCoachingFee(rupees: number): string {
+  return formatCurrency(rupees, { fractionDigits: 2 })
+}
+
 /**
  * Format a Date or ISO string as DD/MM/YYYY
  */

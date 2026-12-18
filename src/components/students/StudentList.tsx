@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { Student } from '@/lib/types/students'
 import type { Batch } from '@/lib/types/batches'
 import { ArrowDownUp, ChevronDown, Search, UserPlus, MoreVertical, CheckCircle } from 'lucide-react'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCoachingFee, formatDate } from '@/lib/utils'
 
 import AddStudentModal from '@/components/students/AddStudentModal'
 import EditStudentModal from '@/components/students/EditStudentModal'
@@ -548,7 +548,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-so-text font-medium">
-                            {formatCurrency(student.fees)}
+                            {formatCoachingFee(student.fees)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap font-medium">
                             <span className={student.status === 'expired' ? 'text-so-red font-semibold' : 'text-[#5278EA]'}>
@@ -561,7 +561,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                               {deleteConfirmId === student.id ? (
                                 <div className="flex items-center gap-1.5 z-30 bg-white p-1 rounded-lg border border-red-200 absolute right-0">
                                   {student.pendingAmount > 0 && (
-                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: ₹{student.pendingAmount}</span>
+                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: {formatCoachingFee(student.pendingAmount)}</span>
                                   )}
                                   <span className="text-xs text-so-muted">Delete permanently?</span>
                                   <button
@@ -650,7 +650,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                             </span>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-so-text font-medium">
-                            {formatCurrency(student.fees)}
+                            {formatCoachingFee(student.fees)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap font-medium">
                             <span className={student.status === 'expired' ? 'text-so-red font-semibold' : 'text-[#5278EA]'}>
@@ -663,7 +663,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                               {deleteConfirmId === student.id ? (
                                 <div className="flex items-center gap-1.5 z-30 bg-white p-1 rounded-lg border border-red-200 absolute right-0">
                                   {student.pendingAmount > 0 && (
-                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: ₹{student.pendingAmount}</span>
+                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: {formatCoachingFee(student.pendingAmount)}</span>
                                   )}
                                   <span className="text-xs text-so-muted">Delete permanently?</span>
                                   <button
@@ -763,7 +763,7 @@ export default function StudentList({ students: suppliedStudents, batches = [], 
                               {deleteConfirmId === student.id ? (
                                 <div className="flex items-center gap-1.5 z-30 bg-white p-1 rounded-lg border border-red-200 absolute right-0">
                                   {deleteHasDues && (
-                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: ₹{getTotalDue(student)}</span>
+                                    <span className="text-xs text-red-500 font-medium mr-1">Dues: {formatCoachingFee(getTotalDue(student))}</span>
                                   )}
                                   <span className="text-xs text-so-muted">Delete permanently?</span>
                                   <button

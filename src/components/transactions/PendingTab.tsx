@@ -1,5 +1,5 @@
 import type { Student } from '@/lib/types/students'
-import { formatCurrency } from '@/lib/utils'
+import { formatCoachingFee } from '@/lib/utils'
 import ReminderLink from './ReminderLink'
 import { formatTransactionDate, getDueIndicator, getPendingReminder } from './transaction-utils'
 
@@ -14,7 +14,7 @@ export default function PendingTab({ students, today, onCollect }: Props) {
       return <tr key={student.id} className="hover:bg-so-surface/50 transition-colors">
         <td className="px-5 py-3 font-medium text-so-text">{student.name}</td>
         <td className="px-5 py-3 text-so-muted whitespace-nowrap">{student.phone || '-'}</td>
-        <td className="px-5 py-3 text-so-text whitespace-nowrap">{student.membershipReceiptId ? formatCurrency(student.fees) : '-'}</td>
+        <td className="px-5 py-3 text-so-text whitespace-nowrap">{student.membershipReceiptId ? formatCoachingFee(student.fees) : '-'}</td>
         <td className="px-5 py-3 text-so-muted"><div className="flex items-center gap-2 flex-wrap"><span className="whitespace-nowrap">{student.membershipReceiptId ? formatTransactionDate(student.nextDueDate) : '-'}</span>{indicator.label && <span className={`text-xs font-medium whitespace-nowrap ${indicator.color}`}>{indicator.label}</span>}</div></td>
         <td className="px-5 py-3 text-right"><div className="flex items-center justify-end gap-2"><button type="button" onClick={() => onCollect(student)} className="flex items-center gap-2 bg-so-accent text-white px-4 py-2 rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap">Collect Fee</button><ReminderLink phone={student.phone} name={student.name} message={getPendingReminder(student, today)} /></div></td>
       </tr>

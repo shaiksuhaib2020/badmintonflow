@@ -18,37 +18,6 @@
 | Void the clearance | ₹1,500 | ₹500 | Original balance restored once |
 | Record the same clearance with tomorrow as the receipt date | ₹1,500 | **₹0** | Future cash excluded from today, but its deduction takes effect immediately |
 
-#### F1 · High · The profile adds an unbilled renewal to debt
-
-**Issue** — Open the student's profile → Transactions when coverage ends today. With a ₹2,000 default fee and ₹500 outstanding, the rendered **Total Due** was ₹2,500. The dashboard and original receipt both showed ₹500 outstanding. Even a fully settled receipt qualifies for the extra ₹2,000 while renewal is approaching. A staff member quoting this card can ask the family for an extra month's fee before they renew.
-
-**Root cause** — `StudentProfileView` adds `student.fees` to `pendingAmount` when a receipt exists and status is due-soon or expired. Expiry does not create a charge in the ledger. The Pending reminder also describes the default fee as a payment due. [Profile calculation and card](../src/app/%28management%29/students/%5Bid%5D/_components/StudentProfileView.tsx) · [Reminder text](../src/components/transactions/transaction-utils.ts) · [Dashboard balance and renewal rules](../src/lib/dashboard/metrics.ts)
-
-**Fix** — Display the trigger-maintained outstanding amount as the debt. Give the default fee its own renewal label and use renewal wording in its reminder. Retest a fully paid expiring student, a partly paid expiring student and a student with balances on two receipts. The change belongs in the presentation layer and requires no historical balance adjustment.
-
-#### F2 · High · A receipt date can clear debt before the money arrives
-
-**Issue** — Enter tomorrow under **Amount Received On** for the ₹500 clearance above. The database accepted it and immediately reduced outstanding to zero. Today's dashboard still counted only ₹1,500. In a separate run, a clearance dated yesterday against an original issued today also succeeded, putting collection of the balance before the debt existed.
-
-**Root cause** — Both receipt actions validate date syntax. The clearance RPC and trigger validate the outstanding amount and apply it immediately without checking the receipt chronology. The dashboard filters cash by the receipt's date through today in India. [Student payment actions](../src/app/%28management%29/students/actions.ts) · [Clearance RPC and trigger](../supabase/migrations/20261130000004_routines.sql) · [Dashboard query](../src/lib/queries/dashboard.ts)
-
-**Fix** — Limit actual receipt dates to today in India or earlier at both form and write boundaries. Reject a clearance earlier than its original receipt under the same lock used for settlement. Continue accepting future **coverage** on money actually received today. Review existing inconsistent dates before applying historical corrections. Check same-day settlement, legitimate back-entry and the India midnight boundary.
-
-#### F3 · High · Recent history shows a voided receipt as paid and still due
-
-**Issue** — Void a ₹1,500 original with ₹500 outstanding after reversing its clearance. The dashboard and student balance became zero, and Paid excluded the row. Recent retained it for history, but its expanded table still showed ₹1,500 in the paid column and **Due ₹500**. No visible text identified the void. A receptionist using Recent could request payment again or include voided cash in a hand reconciliation.
-
-**Root cause** — The Recent selector deliberately includes deleted rows. The shared table formats the paid and remaining amounts identically for every status. Recent only removes the void action from an already voided receipt. [History selector](../src/lib/receipt-history.ts) · [Receipt table](../src/components/transactions/ReceiptTable.tsx) · [Recent actions](../src/components/transactions/RecentTab.tsx)
-
-**Fix** — Keep the audit row, mark it **Voided** in the collapsed and expanded table, and suppress its collectible-due label. Show the original amount as a historical amount. Exercise voided originals and voided clearances alongside a valid receipt of the same amount.
-
-#### F4 · Medium · Receipt displays round away accepted paise
-
-**Issue** — Issue a full receipt for ₹0.49. The server accepted 49 paise and the student query returned ₹0.49. The transaction table rendered **₹0**. The same formatter is used for payment previews and clearance amounts, so staff can see different amounts from the value they authorize.
-
-**Root cause** — Fee forms and the server accept two decimals, but the shared currency formatter defaults to zero fraction digits. The transaction table uses the default. [Formatter](../src/lib/utils.ts) · [Receipt table](../src/components/transactions/ReceiptTable.tsx) · [Clearance form](../src/components/transactions/DueClearanceModal.tsx)
-
-**Fix** — Use the formatter's existing precision option for receipt amounts, balances, previews and monetary reminders. Retain the current integer-paise storage. Verify ₹0.01, ₹0.49, ₹1,000.50 and a whole-rupee amount across all four displays.
 
 ### Student operations → Related records → Computed balances
 

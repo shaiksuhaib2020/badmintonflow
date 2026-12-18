@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns'
 import type { Student } from '@/lib/types/students'
-import { formatCurrency } from '@/lib/utils'
+import { formatCoachingFee } from '@/lib/utils'
 import type { HistoryReceiptRow, ReceiptRow } from './types'
 
 function parseDate(value: string | undefined) {
@@ -106,9 +106,9 @@ export function getPendingReminder(student: Student, today: string): string {
   if (!student.membershipReceiptId) return `Hello ${student.name}, this is a reminder to arrange your first coaching fee payment. Please contact the academy to confirm the amount. Thank you.`
   const indicator = getDueIndicator(student, today)
   const timing = indicator.label.startsWith('Overdue') ? 'is overdue' : 'is upcoming'
-  return `Hello ${student.name}, your coaching fee payment of ${formatCurrency(student.fees)} ${timing}. Due date: ${formatTransactionDate(student.nextDueDate)}. Please arrange payment with the academy. Thank you.`
+  return `Hello ${student.name}, your coaching fee payment of ${formatCoachingFee(student.fees)} ${timing}. Due date: ${formatTransactionDate(student.nextDueDate)}. Please arrange payment with the academy. Thank you.`
 }
 
 export function getPartialReminder(row: ReceiptRow): string {
-  return `Hello ${row.student.name}, your coaching fee receipt has an outstanding balance of ${formatCurrency(row.receipt.remainingAmount)}. Payment For: ${formatPaymentFor(row)}. Please arrange payment with the academy. Thank you.`
+  return `Hello ${row.student.name}, your coaching fee receipt has an outstanding balance of ${formatCoachingFee(row.receipt.remainingAmount)}. Payment For: ${formatPaymentFor(row)}. Please arrange payment with the academy. Thank you.`
 }

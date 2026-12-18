@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { formatCurrency } from '@/lib/utils'
+import { formatCoachingFee } from '@/lib/utils'
 import { formatOutstandingAge, formatReceiptCoverage, formatTransactionDate } from './transaction-utils'
 import type { HistoryReceiptRow } from './types'
 import styles from './receipt-table.module.css'
@@ -52,8 +52,8 @@ export default function ReceiptTable<Row extends HistoryReceiptRow>({ rows, expa
               <td className={`whitespace-nowrap px-3 py-3 font-bold ${voided ? 'text-so-muted' : 'text-so-emerald'}`}>
                 {voided && <span className="block text-so-red line-through">Voided</span>}
                 {voided && 'Original amount: '}
-                {formatCurrency(receipt.amount)}
-                {!voided && receipt.remainingAmount > 0 && <span className="block text-xs font-medium text-so-yellow">Due {formatCurrency(receipt.remainingAmount)}</span>}
+                {formatCoachingFee(receipt.amount)}
+                {!voided && receipt.remainingAmount > 0 && <span className="block text-xs font-medium text-so-yellow">Due {formatCoachingFee(receipt.remainingAmount)}</span>}
               </td>
               <td className="whitespace-nowrap px-3 py-3 text-so-muted">
                 {formatTransactionDate(receipt.date)}

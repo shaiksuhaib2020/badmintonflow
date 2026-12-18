@@ -6,7 +6,7 @@ import type { Student } from '@/lib/types/students'
 import type { Batch } from '@/lib/types/batches'
 import type { AttendanceRecord } from '@/lib/types/attendance'
 import { parseISO, format, getDay, getDaysInMonth } from 'date-fns'
-import { calcAge, formatCurrency, formatDate } from '@/lib/utils'
+import { calcAge, formatCoachingFee, formatDate } from '@/lib/utils'
 import {
   ArrowLeft, Phone, User, Calendar, Shield, IndianRupee, Users,
   CheckCircle, X, 
@@ -151,7 +151,7 @@ export default function StudentProfileView({ student, batches = [], attendance =
         <div>
           <h1 className="text-2xl font-bold text-so-text">{student.name}</h1>
           <p className="text-so-muted text-sm mt-0.5">
-            Default Fee: {formatCurrency(student.fees)} • Valid Until: <span className="text-so-accent font-semibold">{student.nextDueDate ? formatDate(student.nextDueDate) : 'No receipt yet'}</span> • <span className="capitalize">{getBatchName(student.currentBatch)}</span>
+            Default Fee: {formatCoachingFee(student.fees)} • Valid Until: <span className="text-so-accent font-semibold">{student.nextDueDate ? formatDate(student.nextDueDate) : 'No receipt yet'}</span> • <span className="capitalize">{getBatchName(student.currentBatch)}</span>
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
@@ -226,7 +226,7 @@ export default function StudentProfileView({ student, batches = [], attendance =
 
           <h3 className="text-xs text-so-muted uppercase tracking-wider mb-4 mt-6">Coaching Details</h3>
           <div className="grid grid-cols-2 gap-x-12 gap-y-4">
-            <InfoRow icon={<IndianRupee className="w-4 h-4" />} label="Fees" value={`₹ ${student.fees.toLocaleString('en-IN')}`} />
+            <InfoRow icon={<IndianRupee className="w-4 h-4" />} label="Fees" value={formatCoachingFee(student.fees)} />
             <InfoRow icon={<Users className="w-4 h-4" />} label="Batch" value={getBatchName(student.currentBatch || student.currentBatchId)} />
             <InfoRow icon={<Calendar className="w-4 h-4" />} label="Joining Date" value={formatDateLabel(student.startDate)} />
             <InfoRow icon={<Calendar className="w-4 h-4" />} label="Enroll Days" value={student.enrollDays?.join(', ') || '-'} />

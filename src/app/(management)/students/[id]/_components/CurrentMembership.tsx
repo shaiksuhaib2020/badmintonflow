@@ -6,7 +6,7 @@ import { adjustDueDate } from '@/app/(management)/students/actions'
 import { formatTransactionDate } from '@/components/transactions/transaction-utils'
 import { isCoverageDate, shiftCoverageDate } from '@/lib/receipt-coverage'
 import type { Student } from '@/lib/types/students'
-import { formatCurrency } from '@/lib/utils'
+import { formatCoachingFee } from '@/lib/utils'
 
 type Adjustment = { receiptId: string; expectedDueDate: string; nextDueDate: string }
 
@@ -67,7 +67,7 @@ export default function CurrentMembership({ student, canAdjustDueDate, onIssue }
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-so-text">
           <div className="space-y-1">
             <p>Coverage starts {formatTransactionDate(student.membershipStartDate)}. Next due {formatTransactionDate(student.nextDueDate)}.</p>
-            <p>Outstanding balance {formatCurrency(student.pendingAmount)}</p>
+            <p>Outstanding balance {formatCoachingFee(student.pendingAmount)}</p>
           </div>
           {canAdjustDueDate && !adjustment && <button type="button"
             onClick={toggleAdjustment} className="px-4 py-2 border border-so-border text-so-muted rounded-lg text-sm font-medium hover:border-so-accent hover:text-so-text transition-colors">
@@ -77,7 +77,7 @@ export default function CurrentMembership({ student, canAdjustDueDate, onIssue }
       ) : (
         <div className="text-sm text-so-muted">
           <p>No active coverage receipt. Coverage begins when a fee receipt is issued.</p>
-          {student.pendingAmount > 0 && <p>Historical outstanding balance {formatCurrency(student.pendingAmount)}</p>}
+          {student.pendingAmount > 0 && <p>Historical outstanding balance {formatCoachingFee(student.pendingAmount)}</p>}
         </div>
       )}
       {canAdjustDueDate && adjustment && (

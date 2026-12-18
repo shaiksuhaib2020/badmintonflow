@@ -5,7 +5,7 @@ import { X, Loader2 } from 'lucide-react'
 import type { PaymentEntry, PaymentMethod } from '@/lib/types/payments'
 import type { Student } from '@/lib/types/students'
 import { settlePendingDue } from '@/app/(management)/students/actions'
-import { formatCurrency, formatDate, getTodayIST } from '@/lib/utils'
+import { formatCoachingFee, formatDate, getTodayIST } from '@/lib/utils'
 
 type Props = { student: Student; receipt: PaymentEntry; onClose: () => void; onSuccess: () => void }
 
@@ -27,7 +27,7 @@ export default function DueClearanceModal({ student, receipt, onClose, onSuccess
     }
     const paying = Number(amount)
     if (!Number.isFinite(paying) || paying <= 0 || paying > receipt.remainingAmount) {
-      setError(`Enter an amount from ₹0.01 to ${formatCurrency(receipt.remainingAmount)}`)
+      setError(`Enter an amount from ₹0.01 to ${formatCoachingFee(receipt.remainingAmount)}`)
       return
     }
     setSaving(true)
@@ -53,8 +53,8 @@ export default function DueClearanceModal({ student, receipt, onClose, onSuccess
         <div className="px-6 py-5 space-y-5">
           <div className="bg-so-surface border border-so-border rounded-lg p-4 text-sm text-so-text">
             <p className="font-semibold">{student.name}</p>
-            <p className="text-so-muted">Outstanding Amount: {formatCurrency(receipt.remainingAmount)}</p>
-            <p className="text-so-muted">Paid Already: {formatCurrency(receipt.amount)}</p>
+            <p className="text-so-muted">Outstanding Amount: {formatCoachingFee(receipt.remainingAmount)}</p>
+            <p className="text-so-muted">Paid Already: {formatCoachingFee(receipt.amount)}</p>
             <p className="text-so-muted">Payment For: {receipt.coveredFrom && receipt.coveredUntil ? `${formatDate(receipt.coveredFrom)} to ${formatDate(receipt.coveredUntil)}` : 'Unavailable'}</p>
           </div>
           <div><label className="text-xs font-medium text-so-muted mb-1.5 block">Partial Due Amount (₹)</label><input className={inputClass} type="number" min="0.01" max={receipt.remainingAmount} step="0.01" value={amount} readOnly /></div>

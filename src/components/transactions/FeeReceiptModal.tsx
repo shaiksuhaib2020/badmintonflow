@@ -7,7 +7,7 @@ import type { PaymentMethod } from '@/lib/types/payments'
 import type { Student } from '@/lib/types/students'
 import { createFeeReceipt } from '@/app/(management)/students/actions'
 import { findCoverageConflict, getReceiptCoverage, isCoverageDate, shiftCoverageDate } from '@/lib/receipt-coverage'
-import { deriveStudentStatus, formatCurrency, formatDate, getTodayIST } from '@/lib/utils'
+import { deriveStudentStatus, formatCoachingFee, formatDate, getTodayIST } from '@/lib/utils'
 import { formatTransactionDate } from './transaction-utils'
 
 type Props = { student: Student; onClose: () => void; onSuccess: () => void }
@@ -164,8 +164,8 @@ export default function FeeReceiptModal({ student, onClose, onSuccess }: Props) 
               <div><label className={labelClass}>Partial Due (₹)</label><input className={inputClass} value={remaining} readOnly /></div>
             </div>
             <div className="bg-so-surface border border-so-border rounded-lg p-4 space-y-1 text-sm">
-              <p className="text-so-text">Received: <span className="font-semibold text-so-emerald">{formatCurrency(Number.isFinite(paying) ? paying : 0)}</span></p>
-              <p className="text-so-text">Remaining Due: <span className="font-semibold text-so-yellow">{formatCurrency(remaining)}</span></p>
+              <p className="text-so-text">Received: <span className="font-semibold text-so-emerald">{formatCoachingFee(Number.isFinite(paying) ? paying : 0)}</span></p>
+              <p className="text-so-text">Remaining Due: <span className="font-semibold text-so-yellow">{formatCoachingFee(remaining)}</span></p>
               <p className="text-so-muted">Coverage: {startDate ? formatDate(startDate) : '—'} to {nextDueDate ? formatDate(nextDueDate) : '—'} · {preview ? preview === 'expired' ? 'Overdue' : preview === 'due-soon' ? 'Due Soon' : 'Active' : 'Select valid dates'}</p>
             </div>
           </>}

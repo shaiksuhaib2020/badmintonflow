@@ -45,5 +45,6 @@ next-env.d.ts
 
 # ignored directories
 /prompts/
+/Prompts_Codex/
 /Additional files/
 deployment_notes.md

@@ -8,7 +8,7 @@ import { PERIOD_MODES } from '@/lib/period'
 import { selectHistoryRows } from '@/lib/receipt-history'
 import { formatReportRefreshTime } from '@/lib/reports/period'
 import type { Student } from '@/lib/types/students'
-import { formatCurrency, getTodayIST } from '@/lib/utils'
+import { formatCoachingFee, getTodayIST } from '@/lib/utils'
 import { voidPayment } from '@/app/(management)/students/actions'
 import FeeReceiptModal from '@/components/transactions/FeeReceiptModal'
 import DueClearanceModal from '@/components/transactions/DueClearanceModal'
@@ -102,10 +102,10 @@ export default function CoachingTransactions({ students, scope, initialDateRange
         {tab === 'paid' && historyRows && <PaidTab rows={historyRows} expanded={expanded} onVoid={setVoidTarget} />}
         {tab === 'partial' && live && <PartialTab today={today} rows={live.partialRows} expanded={expanded} onSettle={setClearanceTarget} />}
       </div>}
-      {tab === 'partial' && live && <p className="text-xs text-so-muted mt-4">Outstanding across visible receipts: {formatCurrency(live.partialRows.reduce((sum, row) => sum + row.receipt.remainingAmount, 0))}</p>}
+      {tab === 'partial' && live && <p className="text-xs text-so-muted mt-4">Outstanding across visible receipts: {formatCoachingFee(live.partialRows.reduce((sum, row) => sum + row.receipt.remainingAmount, 0))}</p>}
       {error && <p role="alert" className="text-sm text-so-red mt-4">{error}</p>}
       {feeTarget && <FeeReceiptModal student={feeTarget} onClose={() => setFeeTargetId(null)} onSuccess={refresh} />}
       {clearanceTarget && <DueClearanceModal student={clearanceTarget.student} receipt={clearanceTarget.receipt} onClose={() => setClearanceTarget(null)} onSuccess={refresh} />}
-      {voidTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"><div className="relative bg-so-card border border-so-border rounded-2xl w-full max-w-md overflow-hidden flex flex-col shadow-2xl"><div className="px-6 py-5 space-y-5"><h2 className="text-lg font-bold text-so-text">Void receipt?</h2><p className="text-sm text-so-muted">This will void {formatCurrency(voidTarget.receipt.amount)} received from {voidTarget.student.name}. If it is a due clearance, the balance returns to the original receipt.</p>{error && <p role="alert" className="text-sm text-so-red">{error}</p>}</div><div className="px-6 py-4 border-t border-so-border flex justify-end gap-3"><button onClick={() => {setVoidTarget(null); setError('')}} className="px-4 py-2.5 border border-so-border text-so-muted rounded-lg text-sm font-medium hover:border-so-accent hover:text-so-text transition-colors">Cancel</button><button disabled={voiding} onClick={confirmVoid} className="px-5 py-2.5 bg-so-accent text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50">{voiding ? 'Voiding...' : 'Void Receipt'}</button></div></div></div>}
+      {voidTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"><div className="relative bg-so-card border border-so-border rounded-2xl w-full max-w-md overflow-hidden flex flex-col shadow-2xl"><div className="px-6 py-5 space-y-5"><h2 className="text-lg font-bold text-so-text">Void receipt?</h2><p className="text-sm text-so-muted">This will void {formatCoachingFee(voidTarget.receipt.amount)} received from {voidTarget.student.name}. If it is a due clearance, the balance returns to the original receipt.</p>{error && <p role="alert" className="text-sm text-so-red">{error}</p>}</div><div className="px-6 py-4 border-t border-so-border flex justify-end gap-3"><button onClick={() => {setVoidTarget(null); setError('')}} className="px-4 py-2.5 border border-so-border text-so-muted rounded-lg text-sm font-medium hover:border-so-accent hover:text-so-text transition-colors">Cancel</button><button disabled={voiding} onClick={confirmVoid} className="px-5 py-2.5 bg-so-accent text-white text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50">{voiding ? 'Voiding...' : 'Void Receipt'}</button></div></div></div>}
   </div>
 }
